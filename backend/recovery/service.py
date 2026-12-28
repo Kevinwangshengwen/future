@@ -1,7 +1,6 @@
 """Private loopback service for Pure Practice. No request logging or password handling."""
-import base64, contextlib, email.message, hashlib, hmac, json, os, re, secrets, smtplib
-import sqlite3, ssl, threading, time, unicodedata, uuid
-from concurrent.futures import ThreadPoolExecutor
+import base64, contextlib, hashlib, hmac, json, os, re, secrets
+import sqlite3, time, unicodedata, uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.request import Request, build_opener, HTTPRedirectHandler, ProxyHandler
@@ -12,7 +11,6 @@ API='https://jknifozlymaxpcyaowgk.supabase.co'
 ORIGINS={'https://wk2026.cn','https://www.wk2026.cn','https://future2025shenzhen.github.io'}
 LINK='https://wk2026.cn/reset.html#'
 DB='/var/lib/wk2026-recovery/state.sqlite'
-pool=ThreadPoolExecutor(2)
 class Reject(Exception):pass
 def need(ok,status=400):
  if not ok:raise Reject(status)
@@ -24,24 +22,12 @@ def call(path,body=None,token=None,method=None):
  req=Request(API+path,headers=headers,data=json.dumps(body).encode() if body is not None else None,method=method)
  with build_opener(Strict(),ProxyHandler({})).open(req,timeout=8) as r:
   return json.loads(r.read(131072))
-def mail(to,subject,text):
- m=email.message.EmailMessage()
- m['From']=cfg['sender'];m['To']=to;m['Subject']='Pure Practice · '+subject
- m.set_content(text+'\n\n如果这不是你的操作，请忽略本邮件。请勿转发验证码或链接。')
- with smtplib.SMTP_SSL('smtp.163.com',465,timeout=12,context=ssl.create_default_context()) as s:
-  s.login(cfg['sender'],cfg['smtp']);s.send_message(m)
 def digest(value):
  return hmac.digest(cfg['salt'].encode(),value.encode(),'sha256').hex()
 def nick(value):
  value=unicodedata.normalize('NFKC',value.strip()).lower()
  need(re.fullmatch('[a-z0-9_一-鿿]{2,20}',value))
  return value
-def address(v):
- v=v.strip().lower()
- need(len(v)<=254 and '..' not in v and not v.startswith('.') and '.@' not in v and
-    re.fullmatch(r"[a-z0-9!#$%&'*+/=?^_`{|}~.\-]{1,64}@(?:[a-z0-9][a-z0-9-]{0,62}\.)+[a-z]{2,63}",v) and
-    not v.endswith('@accounts.example.com'))
- return v
 def who(name):
  rows=call('/rest/v1/pp_profiles?'+urlencode({'select':'id','nickname_key':'eq.'+name,'limit':'1'}))
  if len(rows)!=1:return None
@@ -63,8 +49,6 @@ def authenticated(token,fresh=False):
   need(claim.get('sub')==u['id'] and claim.get('iss')==API+'/auth/v1' and
     any(r.get('method')=='password' and -15<=time.time()-r['timestamp']<240 for r in claim.get('amr',[])),401)
  return u
-def verified(u):
- return (u.get('app_metadata') or {}).get('pp_recovery_email') or ''
 @contextlib.contextmanager
 def tx():
  with contextlib.closing(sqlite3.connect(DB,timeout=6)) as c:
@@ -95,58 +79,29 @@ def consume(key,owner,proof):
   need(row and hmac.compare_digest(row[0],digest(owner)) and hmac.compare_digest(row[1],digest(proof)))
   c.execute('delete from challenges where k=?',(digest(key),))
 def fingerprint(u):
- return u['id']+'|'+u['email']+'|'+verified(u)
+ return u['id']+'|'+u['email']
 def ticket(u):
  value=secrets.token_urlsafe(32)
  issue('link:'+value,'reset:'+u['id'],fingerprint(u),900)
  return LINK+value
-def send_reset(name,email):
- try:
-  u=who(name)
-  if not u or verified(u)!=email:return
-  limit('deliver:'+email,4,3600);limit('global',60,3600)
-  mail(email,'重设密码','你申请了重设密码。请在 15 分钟内打开以下一次性链接，并输入账户昵称和新密码。\n'+ticket(u))
- except Exception:print('Recovery email was not delivered',flush=True)
 def handle(action,data,token,ip):
  limit('ip:'+ip,65,600)
- if action=='request':
-  name=nick(data['nickname']);email=address(data['email'])
-  limit('request:'+ip,12,600);limit('request-mail:'+email,5,3600);limit('request-name:'+name,6,3600)
-  limit('pending',150,600)
-  # Never reveal whether a profile or a verified address matched.
-  pool.submit(send_reset,name,email);return {'ok':True}
  if action=='redeem':
   value=data['ticket'];need(re.fullmatch('[A-Za-z0-9_-]{43}',value))
   limit('redeem:'+ip,12,600)
   with tx() as (c,t):need(c.execute('select 1 from challenges where k=?',(digest('link:'+value),)).fetchone())
-  u=who(nick(data['nickname']));need(u)
+  u=who(nick(data['nickname']));need(u and not admin(u['id']))
   consume('link:'+value,'reset:'+u['id'],fingerprint(u))
   proof=call('/auth/v1/admin/generate_link',{'type':'recovery','email':u['email']})
   need(proof.get('id',proof.get('user',{}).get('id'))==u['id'] and proof.get('hashed_token'),503)
   return {'hash':proof['hashed_token'],'uid':u['id']}
- need(action in ('admin','bind','verify','status'))
- u=authenticated(token,action in ('admin','bind'));uid=u['id']
- if action=='status':
-  v=verified(u);return {'hint':v[:1]+'•••@'+v.split('@')[-1][:1]+'•••' if v else ''}
  if action=='admin':
+  u=authenticated(token,True);uid=u['id']
   need(admin(uid),403);limit('admin:'+uid,8,900)
   other=who(nick(data['nickname']))
   need(other and other['id']==data['uid'] and uid!=other['id'] and not admin(other['id']),403)
   return {'link':ticket(other)}
- email=address(data['email'])
- if action=='bind':
-  limit('issue:'+uid,4,3600);limit('deliver:'+email,4,3600);limit('global',60,3600)
-  code='%06d'%secrets.randbelow(1000000)
-  issue('bind:'+uid,'verify:'+uid,email+'|'+code,600)
-  mail(email,'验证找回邮箱','你的邮箱验证码为 '+code+'，10 分钟内有效。请在发起操作的账户页面输入。')
- else:
-  limit('verify:'+uid,6,600)
-  code=data['code'];need(re.fullmatch('[0-9]{6}',code))
-  consume('bind:'+uid,'verify:'+uid,email+'|'+code)
-  updated=call('/auth/v1/admin/users/'+str(uuid.UUID(uid)),{'app_metadata':{'pp_recovery_email':email}},method='PUT')
-  need(updated['id']==uid and verified(updated)==email,503)
-  with tx() as (c,t):c.execute('delete from challenges where owner=?',(digest('reset:'+uid),))
- return {'ok':True}
+ raise Reject(404)
 class Api(BaseHTTPRequestHandler):
  def log_message(self,*args):pass
  def reply(self,status,value=None):

@@ -1,5 +1,5 @@
 [Unit]
-Description=Pure Practice recovery mail and single-use links
+Description=Pure Practice administrator-assisted single-use password reset
 After=network-online.target
 Wants=network-online.target
 ConditionPathExists=/etc/wk2026-recovery/settings

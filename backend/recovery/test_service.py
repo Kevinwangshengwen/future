@@ -24,33 +24,22 @@ with tempfile.TemporaryDirectory() as d:
    return {'id':student['id'],'hashed_token':'synthetic'}
   raise AssertionError()
  s.call=fake
- out=[]
- s.mail=lambda to,subject,text:out.append(text)
  def go(action,t='',**fields):return s.handle(action,fields,t,'test')
  def denied(action,t='',**fields):
   try:go(action,t,**fields)
   except s.Reject:return
   raise AssertionError('must reject '+action)
- address='test@example.org'
- denied('bind','',email=address)
+ denied('admin','',uid=student['id'],nickname='student')
  denied('admin',st,uid=student['id'],nickname='student')
- go('bind',st,email=address)
- code=s.re.search('[0-9]{6}',out.pop()).group()
- denied('verify',st,email='other@example.org',code=code)
- go('verify',st,email=address,code=code)
- denied('verify',st,email=address,code=code)
- assert s.verified(student)==address
- s.send_reset('student','other@example.org');assert not out
- s.send_reset('student',address);link=out.pop().split('#')[1]
- assert len(link)==43
- assert go('redeem',nickname='student',ticket=link)['uid']==student['id']
- denied('redeem',nickname='student',ticket=link)
+ denied('admin',ad,uid=teacher['id'],nickname='student')
+ denied('request','',nickname='student')
  a=go('admin',ad,uid=student['id'],nickname='student')['link'].split('#')[1]
  b=go('admin',ad,uid=student['id'],nickname='student')['link'].split('#')[1]
  denied('redeem',nickname='student',ticket=a)
  assert go('redeem',nickname='student',ticket=b)['uid']==student['id']
+ denied('redeem',nickname='student',ticket=b)
  c=s.ticket(student).split('#')[1]
  with s.tx() as (db,t):db.execute('update challenges set expires=0')
  denied('redeem',nickname='student',ticket=c)
- assert address.encode() not in Path(s.DB).read_bytes()
+ assert b.encode() not in Path(s.DB).read_bytes()
  print('PASS verification, expiry, admin privilege, superseded links, replay and local privacy')
