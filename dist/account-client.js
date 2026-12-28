@@ -143,7 +143,23 @@ export class CloudAccount extends EventTarget{
   }
   this.clearSession();
  }
- async changePassword(current,password){const owner=this.user?.id;this.assertOwner(owner);const email=await nicknameIdentity(this.user.nickname);[current,password]=await Promise.all([authPassword(email,current),authPassword(email,password)]);const v=await this.request('/auth/v1/token?grant_type=password',{body:{email,password:current}});this.assertOwner(owner);if(v.user?.id!==owner)throw Error('账户身份不一致，请重新登录。');this.storeSession(v);await this.request('/auth/v1/user',{method:'PUT',authenticated:true,body:{password,current_password:current}});}
+ async confirmPassword(current){
+   const owner=this.user?.id;this.assertOwner(owner);
+   const email=await nicknameIdentity(this.user.nickname);
+   const password=await authPassword(email,current);
+   const v=await this.request('/auth/v1/token?grant_type=password',{body:{email,password}});
+   this.assertOwner(owner);
+   if(v.user?.id!==owner)throw Error('账户身份不一致，请重新登录。');
+   this.storeSession(v);
+   return {email,password};
+ }
+ async changePassword(current,password){
+   const owner=this.user?.id;this.assertOwner(owner);
+   const creds=await this.confirmPassword(current);
+   password=await authPassword(creds.email,password);
+   this.assertOwner(owner);
+   await this.request('/auth/v1/user',{method:'PUT',authenticated:true,body:{password,current_password:creds.password}});
+ }
  getState(kind){const rows=[...this.records.values()].filter(r=>kind==='original'?r.question_id.includes('-C'):!r.question_id.includes('-C'));return{version:1,saved:rows.filter(r=>r.saved).map(r=>r.question_id),done:rows.filter(r=>r.done).map(r=>r.question_id)};}
  commitState(kind,next){const owner=this.user?.id;const desired={saved:new Set(next.saved),done:new Set(next.done)};const run=async()=>{this.assertOwner(owner);this.setStatus('syncing');const current=this.getState(kind),all=new Set([...current.saved,...current.done,...desired.saved,...desired.done]),changes=[];for(const id of all){const old=this.records.get(id)||{saved:false,done:false,version:0},saved=desired.saved.has(id),done=desired.done.has(id);if(saved!==old.saved||done!==old.done){const row={question_id:id,base_version:old.version};if(saved!==old.saved)row.saved=saved;if(done!==old.done)row.done=done;changes.push(row);}}if(!changes.length){this.setStatus('synced');return;}try{const updated=await this.rpc('pp_apply_records',{p_changes:changes});for(const r of updated)this.records.set(r.question_id,r);this.setStatus('synced');}catch(e){if(e.status===409)await this.load();this.setStatus('error',e.message);throw e;}};const promise=this.queue.then(run);this.queue=promise.catch(()=>{});return promise;}
  setPaper(value){const owner=this.user?.id;const run=async()=>{this.assertOwner(owner);this.setStatus('syncing');try{this.paper=await this.rpc('pp_save_paper',{p_paper:value,p_base_version:this.paper.version});this.setStatus('synced');}catch(e){if(e.status===409)await this.load();this.setStatus('error',e.message);throw e;}};const p=this.queue.then(run);this.queue=p.catch(()=>{});return p;}

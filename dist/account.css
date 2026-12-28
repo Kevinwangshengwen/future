@@ -7,3 +7,10 @@ body .account-main.data-guide{border-top:1px solid var(--pp-line);margin-top:0;p
 .data-guide nav{display:flex;align-items:center;gap:0 18px;flex-wrap:wrap;margin:8px 0 14px}
 .data-guide nav a{display:inline-flex;align-items:center;color:var(--pp-blue);min-height:44px;text-decoration:none;font-size:15px}
 .data-guide button{min-height:44px}
+
+.account-panel [hidden],.data-guide [hidden],form[hidden]{display:none!important}
+details.account-panel{margin:1.2rem 0 0;padding:1rem;line-height:1.65}
+details.account-panel summary{cursor:pointer;font-weight:600}
+dialog.account-panel{margin:auto;max-width:min(440px,91vw);max-height:90vh;overflow:auto;padding:1.5rem;color:#20322c;background:#fff;border:1px solid #cfd9d5;border-radius:14px}
+dialog.account-panel::backdrop{background:rgb(10 24 24 / .45)}
+dialog.account-panel textarea{width:100%;resize:vertical}
