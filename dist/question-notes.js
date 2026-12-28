@@ -13,5 +13,11 @@ function schedule(id,delay=1200){clearTimeout(timers.get(id));timers.set(id,setT
 async function save(id,keep=false){clearTimeout(timers.get(id));try{if(keep)await notes.keepDraft(id);else await notes.save(id);if(notes.get(id).dirty&&!notes.get(id).conflict)schedule(id);}catch{ /* NoteStore retains the draft and exposes the failure beside the editor. */ }}
 document.addEventListener('input',e=>{if(!e.target.matches('[data-note-text]'))return;const id=e.target.closest('.question-note').dataset.noteId;notes.edit(id,e.target.value);if(!notes.get(id).conflict)schedule(id);});
 document.addEventListener('click',e=>{const b=e.target.closest('button'),el=b?.closest('.question-note');if(!el)return;const id=el.dataset.noteId;if(b.hasAttribute('data-note-save'))save(id);if(b.hasAttribute('data-note-use-cloud')){clearTimeout(timers.get(id));notes.useCloud(id);update(el);}if(b.hasAttribute('data-note-keep'))save(id,true);});
+let deferred;
+window.addEventListener('pp-notes',()=>{
+  clearTimeout(deferred);
+  const refresh=()=>{if(notes.pending.size)deferred=setTimeout(refresh,700);else notes.ready.then(()=>notes.reload());};
+  refresh();
+});
 window.addEventListener('focus',()=>{if(!notes.pending.size)notes.ready.then(()=>notes.reload());});
 window.addEventListener('online',()=>notes.ready.then(async()=>{await notes.reload();for(const [id,d] of notes.drafts)if(!d.conflict)schedule(id);}));

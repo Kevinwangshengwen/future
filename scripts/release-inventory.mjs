@@ -23,7 +23,9 @@ export function writeInventory(root,env){
     }
   }
   visit('');
-  const manifest={schema:1,repository:env.GITHUB_REPOSITORY,commit:env.GITHUB_SHA,
+  const manifest={schema:1,repository:env.PURE_SOURCE_SHA?'Kevinwangshengwen/future':env.GITHUB_REPOSITORY,
+    commit:env.PURE_SOURCE_SHA||env.GITHUB_SHA,
+    publisher:env.GITHUB_REPOSITORY,publisherCommit:env.GITHUB_SHA,
     runId:Number(env.GITHUB_RUN_ID),attempt:Number(env.GITHUB_RUN_ATTEMPT),
     number:Number(env.GITHUB_RUN_NUMBER),files};
   writeFileSync(join(root,'wk-release.json'),JSON.stringify(manifest)+'\n');

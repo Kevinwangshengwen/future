@@ -36,7 +36,9 @@ export function practiceStore(subject, quiz = false) {
       throw Error('这条记录已在其他页面更改或删除，请先核对作答记录。');
     }
     if (remove) {
+      if(owner!=='guest')localStorage.setItem('pp.remove.1:'+owner+':'+key.replace(':'+owner+':',':'),'1');
       localStorage.removeItem(key);
+      if(typeof window!=='undefined')window.dispatchEvent?.(new Event('pp-progress'));
       if (localStorage.getItem(key) !== null) throw Error('未能删除，请重试。');
       return;
     }
@@ -44,6 +46,7 @@ export function practiceStore(subject, quiz = false) {
     try { localStorage.setItem(key, JSON.stringify({...row,updated})); }
     catch { throw Error('未能保存，请保留本页并检查浏览器存储空间。'); }
     row.updated = updated;
+    if(typeof window!=='undefined')window.dispatchEvent?.(new Event('pp-progress'));
   }
   return {list, save:row=>change(row,false), remove:row=>change(row,true), active};
 }

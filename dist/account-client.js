@@ -4,7 +4,7 @@ export async function nicknameIdentity(value){const n=normalizeNickname(value).t
 // Keep credentials accepted by the original site unchanged. For shorter
 // passwords and inputs over bcrypt's byte limit, use one account-bound
 // representation across signup, password authentication and password changes.
-async function authPassword(email, password) {
+export async function authPassword(email, password) {
  const length = [...password].length;
  if (length < 5) throw Error('密码至少需要 5 个字符');
  const encoder = new TextEncoder(), bytes = encoder.encode(password);
@@ -40,8 +40,11 @@ export class CloudAccount extends EventTarget{
  setStatus(value,message=''){this.status=value;this.emit('status',{value,message});}
  get user(){return this.profile;}
  get device(){return innerWidth<650?'mobile':innerWidth<1000?'tablet':'desktop';}
- readSession(){try{return JSON.parse(localStorage.getItem(SESSION_KEY));}catch{return null;}}
- storeSession(data){if(!data.access_token||!data.refresh_token)throw Error('登录服务未返回有效会话，请确认已关闭此昵称账户项目的邮件确认');this.session={access_token:data.access_token,refresh_token:data.refresh_token,expires_at:data.expires_at||Math.floor(Date.now()/1000)+(data.expires_in||3600),user_id:data.user?.id||this.session?.user_id};try{localStorage.setItem(SESSION_KEY,JSON.stringify(this.session));}catch{throw Error('浏览器未允许保存登录会话，请启用网站存储后重试');}}
+ readSession(){try{
+   const session=JSON.parse(localStorage.getItem(SESSION_KEY));
+   if(this.config?.url?.endsWith('.supabase.co')&&session?.project!==this.config.url)return null;
+   return session;}catch{return null;}}
+ storeSession(data){if(!data.access_token||!data.refresh_token)throw Error('登录服务未返回有效会话，请确认已关闭此昵称账户项目的邮件确认');this.session={project:this.config.url,access_token:data.access_token,refresh_token:data.refresh_token,expires_at:data.expires_at||Math.floor(Date.now()/1000)+(data.expires_in||3600),user_id:data.user?.id||this.session?.user_id};try{localStorage.setItem(SESSION_KEY,JSON.stringify(this.session));}catch{throw Error('浏览器未允许保存登录会话，请启用网站存储后重试');}}
  // A tab can be showing the previous owner while another tab signs in.
  // Bind every pending authenticated operation to the owner that started it.
  assertOwner(id){
@@ -51,7 +54,11 @@ export class CloudAccount extends EventTarget{
  clearSession(){
   const token=this.session?.refresh_token;
   this.session=null;this.profile=null;this.records.clear();this.paper={value:null,version:0};try{if(token&&this.readSession()?.refresh_token===token)localStorage.removeItem(SESSION_KEY);}catch{}this.setStatus('signed-out');this.emit('logout');}
- async init(){try{this.error=null;const c=await getConfig();if(!c.enabled)return;const url=new URL(c.supabaseUrl);if(url.protocol!=='https:')throw Error('账户服务必须使用HTTPS');if(!c.publishableKey||c.publishableKey.startsWith('sb_secret_'))throw Error('账户服务须配置公共publishable或anon密钥');if(c.publishableKey.split('.').length===3){try{const payload=JSON.parse(atob(c.publishableKey.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));if(payload.role!=='anon')throw Error('请勿配置服务端私密密钥');}catch(e){throw Error('账户公共密钥格式不正确');}}this.config={url:url.origin,key:c.publishableKey};this.enabled=true;this.session=this.readSession();if(this.session?.refresh_token){try{await this.load();}catch(e){if(e.status===401)this.clearSession();else{this.error=e;this.setStatus('error',e.message);}}}else this.setStatus('signed-out');
+ async init(){try{this.error=null;const c=await getConfig();if(!c.enabled)return;const url=new URL(c.supabaseUrl);if(url.protocol!=='https:')throw Error('账户服务必须使用HTTPS');if(!c.publishableKey||c.publishableKey.startsWith('sb_secret_'))throw Error('账户服务须配置公共publishable或anon密钥');if(c.publishableKey.split('.').length===3){try{const payload=JSON.parse(atob(c.publishableKey.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));if(payload.role!=='anon')throw Error('请勿配置服务端私密密钥');}catch(e){throw Error('账户公共密钥格式不正确');}}this.config={url:url.origin,key:c.publishableKey};this.enabled=true;this.session=this.readSession();
+ if(!this.session&&url.hostname.endsWith('.supabase.co')){
+   try{if(localStorage.getItem(SESSION_KEY)&&!this.readSession())localStorage.removeItem(SESSION_KEY);}catch{}
+ }
+ if(this.session?.refresh_token){try{await this.load();}catch(e){if(e.status===401)this.clearSession();else{this.error=e;this.setStatus('error',e.message);}}}else this.setStatus('signed-out');
  window.addEventListener('storage',e=>{if(e.key!==null&&e.key!==SESSION_KEY)return;const next=this.readSession();if(!next||next.user_id!==this.session?.user_id){this.session=null;this.profile=null;this.records.clear();this.paper={value:null,version:0};this.emit('account-switch');}else this.session=next;});
  window.addEventListener('online',()=>{if(this.session)this.reload().catch(e=>this.setStatus('error',e.message));});
  window.addEventListener('focus',()=>{if(this.session&&document.visibilityState==='visible')this.reload().catch(e=>this.setStatus('error',e.message));});
@@ -64,7 +71,7 @@ export class CloudAccount extends EventTarget{
  }catch{const e=Error('网络连接失败，本次更改未确认同步，请稍后重试');e.network=true;throw e;}
   if(authenticated)this.assertOwner(owner);
   if(r.status===401&&authenticated&&!retried){await this.refresh();this.assertOwner(owner);return this.request(path,{method,body,authenticated,retried:true});}if(!r.ok){const e=Error(this.message(r.status,value));e.status=r.status;throw e;}return value;}
- message(status,value){if(status===409)return'另一设备已修改记录，已重新读取云端，请重试本次操作';if(status===401)return'登录已失效或昵称、密码不正确，请重新登录';if(status===403)return'没有访问权限';if(status===429)return'操作过于频繁，请稍后重试';if(value?.code==='invalid_credentials'||value?.error_code==='invalid_credentials')return'昵称或密码不正确';if(value?.code==='weak_password'||value?.error_code==='weak_password')return'密码强度不足，请使用更长的密码';if(value?.code==='user_already_exists')return'该昵称已被注册';if(value?.msg?.includes('Database error')||value?.message?.includes('Database error'))return'昵称已被使用，或账户服务尚未配置完成';if(value?.code?.startsWith('PT')&&value.message)return value.message;return'账户服务请求失败，请稍后重试或联系管理员';}
+ message(status,value){if(status===409)return'另一设备已修改记录，已重新读取云端，请重试本次操作';if(status===401)return'登录已失效或昵称、密码不正确，请重新登录';if(status===403)return'没有访问权限';if(status===429)return'操作过于频繁，请稍后重试';if(value?.code==='invalid_credentials'||value?.error_code==='invalid_credentials')return'昵称或密码不正确';if(value?.code==='weak_password'||value?.error_code==='weak_password')return'密码强度不足，请使用更长的密码';if(value?.code==='user_already_exists'||value?.error_code==='user_already_exists')return'该昵称已被注册';if(value?.msg?.includes('Database error')||value?.message?.includes('Database error'))return'昵称已被使用，或账户服务尚未配置完成';if(value?.code?.startsWith('PT')&&value.message)return value.message;return'账户服务请求失败，请稍后重试或联系管理员';}
  async ensureToken(){if(!this.session?.refresh_token){const e=Error('请先登录');e.status=401;throw e;}if(this.session.expires_at*1000<Date.now()+60000)await this.refresh();}
  async refresh(){
   if(this.refreshing)return this.refreshing;
@@ -146,4 +153,20 @@ export class CloudAccount extends EventTarget{
  async adminActivity(id){return this.rpc('pp_admin_activity',{p_user_id:id});}
 }
 export const account=new CloudAccount();
+if(typeof document!=='undefined'){
+ let liveOwner;
+ const start=async()=>{
+   const id=account.user?.id;
+   if(!id||id===liveOwner||account.config?.url!=='https://jknifozlymaxpcyaowgk.supabase.co')return;
+   liveOwner=id;
+   try{
+     const {connectLive}=await import('./progress-sync.js?v=1');
+     if(account.user?.id===id)connectLive(account);
+   }catch{liveOwner=null;const el=document.getElementById('progress-sync');if(el)el.textContent='进度同步未连接，请刷新页面。';}
+ };
+ account.ready.then(start);
+ account.addEventListener('login',start);
+ account.addEventListener('status',()=>{if(account.user)start();});
+ account.addEventListener('logout',()=>{liveOwner=null;});
+}
 export async function mountAccountLink(){await account.ready;let a=document.querySelector('#cloud-account-link');if(!a){const header=document.querySelector('.topbar');if(!header)return;a=document.createElement('a');a.id='cloud-account-link';a.className='account-link';a.href='account.html';header.append(a);}const render=()=>{const labels={local:'本机模式','signed-out':'登录 / 注册',syncing:'正在同步',synced:'云端已同步',error:'同步待确认'};a.textContent=account.user?account.user.nickname+' · '+labels[account.status]:(account.enabled?'登录 / 注册':'账户（待启用）');a.title=account.enabled?'个人账户与云端记录':'云端账户尚未启用';document.body.classList.toggle('cloud-enabled',account.enabled);};render();account.addEventListener('status',render);account.addEventListener('account-switch',()=>location.replace('account.html'));account.addEventListener('logout',()=>{if(location.pathname.endsWith('/analysis.html'))location.replace('account.html?expired=1&next='+encodeURIComponent('analysis.html'+location.search));else if(!location.pathname.endsWith('account.html'))location.replace('account.html');});}

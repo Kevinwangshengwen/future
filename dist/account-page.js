@@ -15,7 +15,7 @@ function loginChoices(){
    const [label,type,placeholder]=field[kind];
    input.type=type;input.maxLength=kind==='nickname'?20:254;input.placeholder=placeholder;
    caption.textContent=label;input.dataset.kind=kind;input.value='';
-   note.textContent=kind==='nickname'?'忘记密码请联系管理员。':'使用本机已绑定的'+label+'和原账户密码。新设备请先用昵称登录。';
+   note.textContent=kind==='nickname'?'没有验证过找回方式？请妥善保存密码，遗忘后需联系管理员核实身份。':'使用本机已绑定的'+label+'和原账户密码。新设备请先用昵称登录。';
    message('',false);input.focus();
  };
 }
@@ -55,7 +55,7 @@ function mountNames(){
  render();
 }
 function namesPanel(){
- return `<section id="login-names" class="account-panel"><h2>登录方式</h2>
+ return `<section id="login-names" class="account-panel"><h2>本机快捷登录</h2>
  <p class="account-small">可在这台设备上用手机号或邮箱加原密码登录。仅在当前浏览器保存登录名，不发送验证码，也不能用来找回密码。换设备或清除网站数据后，请先用昵称登录。</p>
  ${['phone','email'].map(kind=>`<form data-name="${kind}" autocomplete="off">
  <div><label for="bind-${kind}">${field[kind][0]}</label><output>未绑定</output><button class="secondary" type="button" hidden>解除</button></div>
@@ -65,7 +65,7 @@ function namesPanel(){
 const main=document.querySelector('#account-content'),esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));let tab='signin';
 function nextUrl(){const next=new URLSearchParams(location.search).get('next');if(!next)return'index.html';try{const u=new URL(next,location.href);for(const p of ['index.html','past.html','admin.html','analysis.html'])if(u.origin===location.origin&&u.pathname===new URL(p,location.href).pathname)return u.href;}catch{}return'index.html';}
 function message(text,error=true){const e=document.querySelector('#account-message');if(e){e.textContent=text;e.className='form-message '+(error?'error':'success');}}
-function authForm(){main.innerHTML=`<h1>个人账户</h1><p class="account-intro">${location.search.includes('expired=1')?'登录已过期，请登录后重试。':'登录后同步收藏、已做记录、练习卷和整卷成绩。'}</p><p class="account-small"><a href="past.html">访客浏览真题</a>　<a href="extra-papers.html?unit=P3&amp;view=archive">直接看整卷</a></p>${account.error||!account.enabled?'<div class="account-notice">'+(account.enabled?'上次登录状态未能恢复。可重新连接或直接登录。':account.error?'登录配置加载失败，请重新连接。':'云端账户尚未启用。')+' <button type="button" class="secondary" id="reconnect">重新连接</button></div>':''}<div class="auth-grid"><section class="auth-panel"><div class="auth-tabs"><button class="secondary ${tab==='signin'?'active':''}" data-tab="signin">登录</button><button class="secondary ${tab==='signup'?'active':''}" data-tab="signup">注册</button></div><form class="account-form" id="auth-form">${tab==='signin'?'<div id="login-choices" role="group" aria-label="选择登录方式"><button type="button" data-kind="nickname" aria-pressed="true">昵称</button><button type="button" data-kind="phone" aria-pressed="false">手机号</button><button type="button" data-kind="email" aria-pressed="false">邮箱</button></div>':''}<label><span id="login-caption">昵称</span><input id="nickname" autocapitalize="none" autocorrect="off" name="username" autocomplete="username" required minlength="2" maxlength="20" placeholder="2—20个中文、字母、数字或下划线"></label><label>密码<input id="password" name="password" type="password" autocomplete="${tab==='signup'?'new-password':'current-password'}" required ${tab==='signup'?'minlength="5"':''} placeholder="${tab==='signup'?'至少 5 个字符':'输入你的密码'}"></label>${tab==='signup'?'<label>确认密码<input id="password-again" type="password" autocomplete="new-password" required></label><p class="account-small">昵称不区分英文字母大小写，注册后作为固定登录名。管理员可查看昵称、访问时间与学习记录统计，不能查看密码。</p>':''}<button type="submit" class="primary" ${!account.enabled?'disabled':''}>${tab==='signup'?'免费创建账户':'登录并继续'}</button><p id="account-message" class="form-message" role="status" aria-live="polite"></p></form><p id="login-note" class="account-small">${tab==='signin'?'忘记密码请联系管理员。':'请妥善保存昵称和密码。当前使用昵称注册，不提供邮件自动找回。'}</p></section></div>`;
+function authForm(){main.innerHTML=`<h1>个人账户</h1><p class="account-intro">${location.search.includes('expired=1')?'登录已过期，请登录后重试。':'登录后同步收藏、已做记录、练习卷和整卷成绩。'}</p><p class="account-small"><a href="past.html">访客浏览真题</a>　<a href="extra-papers.html?unit=P3&amp;view=archive">直接看整卷</a></p>${account.error||!account.enabled?'<div class="account-notice">'+(account.enabled?'上次登录状态未能恢复。可重新连接或直接登录。':account.error?'登录配置加载失败，请重新连接。':'云端账户尚未启用。')+' <button type="button" class="secondary" id="reconnect">重新连接</button></div>':''}<div class="auth-grid"><section class="auth-panel"><div class="auth-tabs"><button class="secondary ${tab==='signin'?'active':''}" data-tab="signin">登录</button><button class="secondary ${tab==='signup'?'active':''}" data-tab="signup">注册</button></div><form class="account-form" id="auth-form">${tab==='signin'?'<div id="login-choices" role="group" aria-label="选择登录方式"><button type="button" data-kind="nickname" aria-pressed="true">昵称</button><button type="button" data-kind="phone" aria-pressed="false">手机号</button><button type="button" data-kind="email" aria-pressed="false">邮箱</button></div>':''}<label><span id="login-caption">昵称</span><input id="nickname" autocapitalize="none" autocorrect="off" name="username" autocomplete="username" required minlength="2" maxlength="20" placeholder="2—20个中文、字母、数字或下划线"></label><label>密码<input id="password" name="password" type="password" autocomplete="${tab==='signup'?'new-password':'current-password'}" required ${tab==='signup'?'minlength="5"':''} placeholder="${tab==='signup'?'至少 5 个字符':'输入你的密码'}"></label>${tab==='signup'?'<label>确认密码<input id="password-again" type="password" autocomplete="new-password" required></label><p class="account-small">昵称不区分英文字母大小写，注册后作为固定登录名。管理员可查看昵称、访问时间与学习记录统计，不能查看密码。</p>':''}<button type="submit" class="primary" ${!account.enabled?'disabled':''}>${tab==='signup'?'免费创建账户':'登录并继续'}</button><p id="account-message" class="form-message" role="status" aria-live="polite"></p></form><p id="login-note" class="account-small">${tab==='signin'?'没有验证过找回方式？请妥善保存密码，遗忘后需联系管理员核实身份。':'只需昵称和密码，无需邮箱或手机号。请妥善保存，登录后可凭原密码修改。'}</p></section></div>`;
  if(tab==='signin')loginChoices();
  const retry=main.querySelector('#reconnect');
  if(retry)retry.onclick=async()=>{
@@ -89,7 +89,11 @@ function profile(){const o=account.getState('original'),p=account.getState('past
  e.currentTarget.disabled=true;
  await account.signout();location.replace('account.html');
 };document.querySelector('#password-form').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;try{const password=document.querySelector('#new-password').value;if(password!==document.querySelector('#new-password-again').value)throw Error('两次新密码不一致');await account.changePassword(document.querySelector('#current-password').value,password);e.target.reset();message('密码已更新。',false);}catch(err){message(err.message);}finally{b.disabled=false;}};}
-await account.ready;if(account.user)profile();else authForm();account.addEventListener('status',e=>{const el=document.querySelector('#cloud-status');if(el)el.textContent=({synced:'云端已同步',syncing:'正在同步',error:'同步待确认'})[e.detail.value]||'请重新登录';});account.addEventListener('account-switch',()=>location.reload());account.addEventListener('records',()=>{if(account.user)profile();});
+await account.ready;if(account.user)profile();else authForm();account.addEventListener('status',e=>{const el=document.querySelector('#cloud-status');if(el)el.textContent=({synced:'云端已同步',syncing:'正在同步',error:'同步待确认'})[e.detail.value]||'请重新登录';});account.addEventListener('account-switch',()=>location.reload());account.addEventListener('records',()=>{
+ if(!account.user)return;
+ const o=account.getState('original'),p=account.getState('past');
+ main.querySelectorAll('.account-metrics b').forEach((el,i)=>{el.textContent=[o.done.length,p.done.length,o.saved.length+p.saved.length][i];});
+});
 
 // An additional read-only export. Never include authentication keys, notes from
 // shared browsers, or the records of another signed-in account.

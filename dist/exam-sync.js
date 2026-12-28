@@ -135,6 +135,7 @@ export function startSync({account,key,read,validate,apply,status,showTrash}) {
     }
   }
   window.addEventListener('online',request);
+  window.addEventListener('pp-exams',request);
   window.addEventListener('focus',request);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)request();});
   setInterval(()=>{if(!document.hidden)request();},30000);
