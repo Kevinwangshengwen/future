@@ -1,0 +1,35 @@
+[Unit]
+Description=Pure Practice recovery mail and single-use links
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/wk2026-recovery/settings
+
+[Service]
+Type=simple
+User=wk2026-recovery
+Group=wk2026-recovery
+LoadCredential=settings:/etc/wk2026-recovery/settings
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/wk2026-recovery/service.py
+StateDirectory=wk2026-recovery
+StateDirectoryMode=0700
+UMask=0077
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+PrivateTmp=yes
+NoNewPrivileges=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictNamespaces=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+LockPersonality=true
+MemoryMax=175M
+TasksMax=60
+Restart=on-failure
+RestartSec=8
+
+[Install]
+WantedBy=multi-user.target
