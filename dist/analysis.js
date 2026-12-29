@@ -1,7 +1,7 @@
 import {openReview} from './exam-review.js?v=2';
 import {previousTypes} from './previous-types.js?v=1';
 import {startSync, retention, recoverChecks} from './exam-sync.js?v=5';
-import {mountPreviews,clearPreviews} from './exam-preview.js?v=2';
+import {mountPreviews,clearPreviews} from './exam-preview.js?v=3';
 import {account, mountAccountLink} from './account-client.js';
 import {total, selectAttempts, losses, causes, reviewTags, topicName, questionTopics, sortHistory} from './exam-stats.js?v=8';
 
@@ -509,7 +509,7 @@ function buildRows(a) {
   $('source').hidden=!source.printPdf;
   if(source.printPdf)$('source').href=source.printPdf;
   else $('source').removeAttribute('href');
-  $('source').textContent='打开省纸版';
+  $('source').textContent='打开试卷';
   $('scheme').href=source.downloadMs || source.ms;
   const unit=key.split('-')[0];
   groups=unitGroups[unit] || [['常用题型',[...new Set(orderedKeys.filter(k=>k.startsWith(unit+'-')).flatMap(k=>catalog[k].flatMap((_,i)=>defaultTypes(k,i))))]]];
@@ -970,7 +970,7 @@ function showAccountNotice(){
   const waiting=!!account.readSession()?.user_id;
   const expired=hadSession&&!waiting;
   $('guest-info').hidden=false;
-  $('guest-login').href=$('sign-in').href=$('cloud-account-link').href=loginURL;
+  $('cloud-account-link').href=loginURL;
   $('account-retry').onclick=()=>location.reload();
   $('account-retry').hidden=!waiting&&!account.error;
   if(waiting){
@@ -978,14 +978,9 @@ function showAccountNotice(){
     $('guest-text').textContent=account.error?.network?'暂时连不上账户服务，记录仍保留。请联网后重新连接。':'暂时无法确认账号，请登录后重试。已有记录仍保留。';
     return;
   }
-  $('guest-text').textContent=account.error?'账户服务暂时不可用，访客记录仅保存在本机。':'访客模式 · 成绩仅保存在此浏览器。登录后可查看云端记录。';
-  if(account.error)return;
-  const tip=$('login-tip');
-  if(expired)$('login-title').textContent='登录已过期，请登录后重试';
-  try{if(!expired&&sessionStorage.getItem('analysis-guest-notice'))return;}catch{}
-  $('guest-continue').onclick=()=>tip.close();
-  tip.onclose=()=>{try{sessionStorage.setItem('analysis-guest-notice','1');}catch{}};
-  tip.showModal();
+  // The account link stays available without interrupting the guest editor.
+  $('guest-text').textContent=expired?'登录已过期。当前为访客模式，新成绩仅保存在此浏览器。':
+    account.error?'账户服务暂时不可用，访客记录仅保存在本机。':'访客模式 · 成绩仅保存在此浏览器。';
 }
 async function init(){
   const load=async file=>{

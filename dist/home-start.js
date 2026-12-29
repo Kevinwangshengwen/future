@@ -1,6 +1,6 @@
 import './pp-shell.js?v=3';
 import './pp-home.js?v=5';
-import activate from './ui-release-r15.js?v=3';
+import activate from './ui-release-r15.js?v=4';
 
 // The cover and subject links already work without scripts. Only pass a
 // verified profile to enhancements, never block navigation on account sync.

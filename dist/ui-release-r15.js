@@ -854,21 +854,23 @@ if(archive || (account && page==='analysis.html')) try {
     box.innerHTML='<div class="ba-bar"><button type="button" autofocus></button><strong></strong></div><div class="ba-body" tabindex="0" aria-label="连续阅读试卷"><div></div></div><p role="status">正在打开…</p><div class="ba-pager" hidden><button aria-label="上一页">‹</button><span aria-live="polite"></span><button aria-label="下一页">›</button><i></i><button aria-label="缩小">−</button><button aria-label="适合宽度">100%</button><button aria-label="放大">＋</button></div>';
     const [back,prev,next,minus,fit,plus]=box.querySelectorAll('button');
     const [bar,area,note,pager]=box.children;
-    const title=row.getAttribute('aria-label')+' · '+a.textContent.replace('打开','');
+    const title=row.getAttribute('aria-label')+(a.classList.contains('pa-open')?'':' · '+a.textContent);
     box.setAttribute('aria-label',title);
-    if(a.dataset.layout)bar.title=a.dataset.layout;
     bar.querySelector('strong').textContent=title;
+    if(a.dataset.layout)bar.title=a.dataset.layout;
     const download=row.querySelector('.pa-actions')?.downloadButton;
-    if(download){
-      const tools=document.createElement('div');
-      tools.style.cssText='display:flex;align-items:center;justify-self:end;white-space:nowrap';
-      tools.append(download);
-      download.className='ba-download';
-      bar.append(tools);
-    }
-    back.textContent='‹ 返回'+($('subject-title')?.textContent||'整卷');
+    back.textContent='返回';
+    back.setAttribute('aria-label','返回整卷列表');
     const life=new AbortController(), until=life.signal;
     let pushed=false, closing=false, viewer, task, size, timer, fly;
+    const tools=document.createElement('div');
+    tools.className='ba-tools';
+    if(download)tools.append(download);
+    bar.append(tools);
+    const controls=import(new URL('./paper-actions.js?v=1',document.baseURI).href)
+      .then(({paperActions})=>!until.aborted && paperActions({
+        box,back,tools,download,title,url:a.href,signal:until
+      })).catch(()=>null);
     function cleanup(){
       if(until.aborted)return;
       life.abort(); clearTimeout(timer); size?.disconnect();
@@ -903,7 +905,11 @@ if(archive || (account && page==='analysis.html')) try {
       pushed=true;
       window.addEventListener('popstate',()=>{pushed=false;closeNow();},{once:true,signal:until});
     }catch{}
-    const fail=()=>{note.hidden=false;note.textContent='此页暂时无法显示，请点右上角的「下载」查看 PDF。';};
+    const fail=()=>{
+      note.hidden=false;
+      note.textContent='此页暂时无法显示，请点右上角的「下载」查看 PDF。';
+      controls.then(actions=>{if(!until.aborted)actions?.failed();});
+    };
     try{
       const api=await import(new URL('./continuous-pdf.js?v=5',document.baseURI).href);
       const js=await api.loadPdfJs();
@@ -911,6 +917,7 @@ if(archive || (account && page==='analysis.html')) try {
       task=api.openPdfDocument(js,a.href,'archive');
       const doc=await task.promise;
       if(closing||until.aborted)return;
+      controls.then(actions=>{if(!until.aborted)actions?.ready(doc);});
       viewer=new api.ContinuousPdfViewer({container:area,pagesRoot:area.firstElementChild,pageLabel:pager.querySelector('span'),error:fail,
         onPage:n=>{prev.disabled=n===1;next.disabled=n===doc.numPages;}});
       note.hidden=true;

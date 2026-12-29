@@ -1,6 +1,6 @@
 // The public release is a same-origin static module, pinned with this build.
 // No access to private UI channels or admin privileges is needed to render it.
-import activate from './ui-release-r15.js?v=3';
+import activate from './ui-release-r15.js?v=4';
 
 const page=location.pathname.split('/').pop()||'index.html';
 const sessionKey='pure-account-session-v1';
@@ -24,7 +24,7 @@ function leave(){
   }catch{}
   if(!mounted)return;
   document.documentElement.style.visibility='hidden';
-  location.replace('account.html');
+  location.replace(page==='account.html' && !owner()?'index.html':'account.html');
 }
 const matches=()=>owner()===id && (!id ||
   (account?.session?.user_id===id && account.user?.id===id));

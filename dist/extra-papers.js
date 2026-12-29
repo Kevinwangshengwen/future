@@ -582,7 +582,7 @@ function archiveActions(entry, unit, subject, description) {
     addLink(actions, url, name, true);
     files.push([url, '下载' + name + ' PDF']);
   }
-  pdf(entry.printPdf, '省纸版');
+  pdf(entry.printPdf, '试卷');
   pdf(entry.downloadMs || entry.ms,'评分标准');
   pdf(entry.worked,'第三方解答');
   if (unit && !entry.worked) addLink(actions, 'analysis.html?paper=' + paperKey(unit,entry), '录入成绩');
@@ -593,12 +593,10 @@ function archiveActions(entry, unit, subject, description) {
   if (entry.printPdf) {
       const open = actions.firstElementChild;
       open.className = 'pa-open';
-      open.title = entry.workingPages?'省纸版 · 每道大题一页答题区':entry.twoUp?'省纸版 · A4 横向每面两页':'打开省纸版';
-      open.setAttribute('aria-label',open.title);
-      open.textContent = '打开省纸版';
+      open.textContent = '打开试卷';
       open.dataset.layout = entry.workingPages?'每题一页答题区':entry.twoUp?'A4 横向双页':'';
   } else if (entry.qp) {
-    const pending = element('span','pa-note','省纸版暂不可用');
+    const pending = element('span','pa-note','试卷暂不可用');
     actions.prepend(pending);
   }
   const download = element('button','pa-download');
@@ -635,7 +633,8 @@ function archiveRow(entry, unit, subject) {
   const row = element('article','pa-paper');
   const month = (unit || subject === 'edexcel-further' ? mathsLabels : labels)[entry.month];
   const variant = unit ? entry.paper ? entry.paper + ' 卷' : '标准卷' : paperName(entry.paper,subject);
-  const description = [unit,entry.year+' 年',month,variant].filter(Boolean).join(' ');
+  const course = unit || schoolSubjects[subject]?.title || subjects[subject]?.[0];
+  const description = [course,entry.year+' 年 '+month,variant].filter(Boolean).join(' · ');
   row.setAttribute('aria-label',description);
   const name = element('h3','',month);
   name.append(element('span','',variant));
