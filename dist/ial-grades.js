@@ -142,7 +142,7 @@ class IalGrade extends HTMLElement {
       const r=valid?result(row,+value):null;
       const label=r?(r.grade==='A*参考'?'A（达 A* 参考线）':r.grade)+(r.ums==null?'':' · '+r.ums+' UMS'):'';
       root.querySelector('span').textContent=label?' · '+label:'';
-      root.querySelector('output').textContent=r?r.gap:(input?'请输入 0–75 的整数':'填完全部题目后显示结果');
+      root.querySelector('output').textContent=r?r.gap:(input?'请输入 0–75 的整数':footer?'请检查逐题得分':'填完全部题目后显示结果');
       root.querySelectorAll('td').forEach((td,i)=>td.classList.toggle('hit',labels[i]===r?.grade));
       if(footer)footer.textContent=label.replace('A（达 A* 参考线）','A');
     };

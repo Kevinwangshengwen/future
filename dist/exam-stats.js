@@ -1,3 +1,11 @@
+// Empty fields earn full credit in the preview and final record, but stay
+// unset in drafts. A browser can also report an invalid number as an empty string.
+export function scoreFromInput(input, draft = false) {
+  if (!input.validity.valid) return null;
+  if (input.value === '') return draft ? null : Number(input.max);
+  return input.valueAsNumber;
+}
+
 export function total(attempt) {
   return attempt.questions.reduce((sum, q) => sum + Number(q.score), 0);
 }

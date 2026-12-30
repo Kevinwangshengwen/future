@@ -36,8 +36,8 @@ html[data-pp-opening]:not([data-pp-moving])::before{content:"";position:fixed;z-
 <link rel="stylesheet" href="analysis.css?v=13">
 <link rel="preload" as="fetch" href="data/exam-analysis.json?v=3" crossorigin>
 <script defer src="practice-start.js?v=3"></script>
-<script type="module" src="ial-grades.js?v=4"></script>
-<script type="module" src="analysis.js?v=23"></script>
+<script type="module" src="ial-grades.js?v=5"></script>
+<script type="module" src="analysis.js?v=24"></script>
 <style>
 #guest-info{font-size:14px;line-height:1.75;color:var(--pp-muted,#415e60)}
 </style>
@@ -46,7 +46,7 @@ html[data-pp-opening]:not([data-pp-moving])::before{content:"";position:fixed;z-
 <link rel="stylesheet" href="pp-shell.css?v=3">
 <link rel="stylesheet" href="pp-analysis.css?v=5">
 <script defer src="pp-shell.js?v=1"></script>
-<script defer src="pp-analysis.js?v=5"></script>
+<script defer src="pp-analysis.js?v=6"></script>
 <link rel="manifest" href="manifest.webmanifest?v=3">
 <link rel="apple-touch-icon" sizes="180x180" href="pure-180.png?v=3">
 <meta name="apple-mobile-web-app-title" content="Pure Practice">
@@ -140,7 +140,7 @@ html[data-pp-opening]:not([data-pp-moving])::before{content:"";position:fixed;z-
    </div>
    <div class="paper-links"><a id="source" target="_blank" rel="noopener">打开试卷 ↗</a><a id="scheme" target="_blank" rel="noopener">评分标准 ↗</a><button type="button" id="reveal" aria-pressed="false">隐藏题型</button></div>
    <ial-grade editor id="grade-panel"></ial-grade>
-   <p class="tag-help">填分后默认标为已做，失分题自动收藏。可逐题取消，保存后生效。</p><div id="questions"></div>
+   <p class="tag-help"><strong id="score-help">只填失分题的实得分，留空按满分计。</strong>保存草稿时保留空白。保存成绩后默认全卷标为已做，失分题自动收藏，可逐题取消。</p><div id="questions"></div>
    <label>整卷复盘<textarea id="reflection" rows="3" placeholder="这次的主要失分原因、下次要调整的做法，或粘贴你的分析记录"></textarea></label>
   </div>
   <div class="editor-foot">

@@ -242,15 +242,15 @@
     };
   }
   function showProgress(){
-    const progress=document.getElementById('progress');
-    const footer=progress?.closest('.editor-foot');
+    const total=document.getElementById('total');
+    const footer=total?.closest('.editor-foot');
     if(!footer)return;
     function update(){
-      const parts=progress.textContent.match(/(\d+)\s*\/\s*(\d+)/);
+      const parts=total.textContent.match(/(\d+)\s*\/\s*(\d+)/);
       const ratio=parts && +parts[2] ? Math.min(1,+parts[1]/+parts[2]) : 0;
       footer.style.setProperty('--pa-complete',String(ratio));
     }
-    new MutationObserver(update).observe(progress,{childList:true,characterData:true,subtree:true});
+    new MutationObserver(update).observe(total,{childList:true,characterData:true,subtree:true});
     update();
   }
   function init(){

@@ -3,7 +3,7 @@ import {previousTypes} from './previous-types.js?v=1';
 import {startSync, retention, recoverChecks} from './exam-sync.js?v=5';
 import {mountPreviews,clearPreviews} from './exam-preview.js?v=3';
 import {account, mountAccountLink} from './account-client.js';
-import {total, selectAttempts, losses, causes, reviewTags, topicName, questionTopics, sortHistory} from './exam-stats.js?v=8';
+import {scoreFromInput, total, selectAttempts, losses, causes, reviewTags, topicName, questionTopics, sortHistory} from './exam-stats.js?v=9';
 
 const $ = id => document.getElementById(id);
 const units = ['P1','P2','P3','P4','S1','M1'];
@@ -517,6 +517,8 @@ function buildRows(a) {
   clearPreviews($('questions'));
   $('questions').innerHTML=catalog[key].map(([max,...original],i)=>{
     const q=a?.questions[i], label='第 '+(i+1)+' 题';
+    // Keep explicitly entered full marks in drafts so re-saving preserves progress.
+    const value=q?.score===max && !a.draft ? '' : q?.score??'';
     const prior=previous.find(r=>r.questions[i].tags)?.questions[i];
     const skills=q ? q.tags||original : (unitGroups[unit] ? defaultTypes(key,i) : prior?.tags||defaultTypes(key,i));
     const reference=q && unitGroups[unit] && skills.join('、')!==defaultTypes(key,i).join('、')
@@ -525,7 +527,7 @@ function buildRows(a) {
     const weak=(!q || q.score===null || q.score===max) ? skills : (q.weak ?? []);
     return `<div class="question" data-paper-key="${key}" role="group" aria-label="${label}">
       <div class="question-label"><strong>Q${i+1}</strong><button class="preview-toggle" type="button" aria-expanded="false" data-preview="${i+1}">原题</button> <span class="types">${skills.map(esc).join(' · ')}</span>${reference}</div>
-      <label class="mark"><input aria-label="${label}得分" class="score" type="number" inputmode="numeric" min="0" max="${max}" required value="${q?.score??''}"> / ${max}</label>
+      <label class="mark"><input aria-label="${label}得分" aria-describedby="score-help" class="score" type="number" inputmode="numeric" min="0" max="${max}" placeholder="${max}" value="${value}"> / ${max}</label>
       <textarea class="note" rows="1" aria-label="${label}备注" placeholder="逐题备注">${esc(q?.note||'')}</textarea>
       <div class="bank-flags" role="group" aria-label="${label}题库标记">
         <label><input type="checkbox" class="bank-done" aria-label="${label}在题库中标为已做">已做</label>
@@ -568,23 +570,26 @@ function buildRows(a) {
   }
 }
 function updateScore() {
-  let sum=0, filled=0;
+  let sum=0, possible=0, missed=0, invalid=false;
   const scores=$('questions').querySelectorAll('.score');
   for(const input of scores) {
-    const row=input.closest('.question'),valid=input.validity.valid;
-    const lost=valid&&input.valueAsNumber<Number(input.max);
+    const row=input.closest('.question'),score=scoreFromInput(input),max=Number(input.max);
+    const valid=score!==null, lost=valid&&score<max;
     row.querySelector('.mistakes').hidden=!lost;
     const done=row.querySelector('.bank-done'),saved=row.querySelector('.bank-saved');
     done.disabled=saved.disabled=!valid;
     if(!row.dataset.doneOverride)done.checked=valid;
     if(!row.dataset.savedOverride)saved.checked=lost;
-    if(input.validity.valid){sum+=input.valueAsNumber;filled++;}
+    possible+=max;
+    if(valid)sum+=score;
+    else invalid=true;
+    if(lost)missed++;
   }
   const panel=$('grade-panel');
   if(panel && panel.getAttribute('paper')!==$('paper').value)panel.setAttribute('paper',$('paper').value);
-  panel?.setAttribute('score',filled===scores.length?String(sum):'');
-  $('total').textContent=sum+' / 75 分';
-  $('progress').textContent=`已填 ${filled} / ${scores.length} 题`;
+  panel?.setAttribute('score',invalid?'':String(sum));
+  $('total').textContent=`${invalid?'—':sum} / ${possible} 分`;
+  $('progress').textContent=invalid?'请检查得分':missed?`${missed} 题失分 · 共扣 ${possible-sum} 分`:'留空按满分计';
 }
 // Old backups contain a total only. Keep the split unknown until explicitly entered.
 function setTiming(attempt) {
@@ -643,12 +648,12 @@ function save(draft) {
     const questions=[];
     for(const row of $('questions').children) {
       const input=row.querySelector('.score');
-      if (!(draft && !input.value && !input.validity.badInput) && !input.reportValidity()) return;
+      if (!input.reportValidity()) return;
       const tags=parseTypes(row.querySelector('.custom-tags'));
       if(!tags.length)throw Error('请给第 '+(questions.length+1)+' 题至少保留一个题型');
       const lost=!row.querySelector('.mistakes').hidden;
       const selected=lost?checked(row,'cause'):[];
-      const score=input.value===''?null:input.valueAsNumber;
+      const score=scoreFromInput(input,draft);
       const prior=editing?.questions[questions.length];
       if(prior && !row.dataset.changed && prior.score===score && !row.dataset.causeChanged){
         questions.push({...prior,note:row.querySelector('.note').value});
@@ -752,6 +757,9 @@ function wire() {
   $('create').onclick=()=>openEditor();
   $('close').onclick=closeEditor;
   $('editor').oncancel=e=>{e.preventDefault();closeEditor();};
+  $('questions').addEventListener('focusin',e=>{
+    if(e.target.matches('.score') && e.target.value!=='')e.target.select();
+  });
   $('questions').onkeydown=e=>{
     if(e.key==='Enter' && !e.isComposing && e.target.matches('.custom-tags')){
       e.preventDefault();e.target.closest('.question').querySelector('.edit-types').click();return;
