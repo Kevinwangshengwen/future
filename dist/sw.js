@@ -7,7 +7,7 @@ const shell=prefix+'15';
 const home=absolute('index.html');
 const files=['index.html','offline.html','local-surface.js?v=13','offline.js?v=1','pp-shell.css?v=3','offline.css?v=1','pwa.js?v=1','manifest.webmanifest?v=3','pure-180.png?v=3','pure-192.png?v=3'];
 const resources=new Set(files.map(absolute));
-const reader=new Set(['continuous-pdf.js?v=5','assets/pdfjs/pdf.mjs','assets/pdfjs/pdf.worker.mjs'].map(absolute));
+const reader=new Set(['continuous-pdf.js?v=6','assets/pdfjs/pdf.mjs','assets/pdfjs/pdf.worker.mjs'].map(absolute));
 self.addEventListener('install',e=>{
   e.waitUntil((async()=>{
     const c=await caches.open(shell);
@@ -44,9 +44,33 @@ self.addEventListener('fetch',e=>{
     e.respondWith(caches.open(shell).then(async c=>await c.match(r.url)||fetch(r)));
     return;
   }
+  // Only these three public, build-pinned reader scripts. Cache writes are
+  // best-effort and never hold up the page or touch opt-in book downloads.
+  if(reader.has(r.url)){
+    const work=(async()=>{
+      const c=await caches.open(shell).catch(()=>null);
+      const hit=await c?.match(r.url).catch(()=>null);
+      if(hit)return {response:hit};
+      try{
+        const response=await fetch(r);
+        const canStore=c && response.status===200 && !response.redirected &&
+          /javascript/i.test(response.headers.get('content-type')||'');
+        return {response,saving:canStore?c.put(r.url,response.clone()).catch(()=>{}):null};
+      }catch{
+        const saved=await caches.open('pure-practice:reader:'+scope+':1');
+        const exact=await saved.match(r.url);
+        // Existing offline installations may still have the previous viewer.
+        const old=r.url===absolute('continuous-pdf.js?v=6') && await saved.match(absolute('continuous-pdf.js?v=5'));
+        return {response:exact||old||Response.error()};
+      }
+    })();
+    e.respondWith(work.then(item=>item.response));
+    e.waitUntil(work.then(item=>item.saving).catch(()=>{}));
+    return;
+  }
   // Unsupported offline destinations retain the public bookshelf fallback.
   e.respondWith(fetch(r).catch(async()=>{
-    const bucket=await caches.open(reader.has(r.url)?'pure-practice:reader:'+scope+':1':shell);
+    const bucket=await caches.open(shell);
     return await bucket.match(navigate?absolute('offline.html'):r.url)||Response.error();
   }));
 });

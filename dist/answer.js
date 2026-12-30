@@ -3,7 +3,7 @@ import {practiceStore,recordId,recordDate,isWholePaper,confirmRemoval,exitPracti
 import {mountSetup} from './answer-setup.js?v=3';
 import {sessionItems,shuffledDeck} from './practice-range.js?v=1';
 import {loadPracticeData} from './practice-data.js?v=5';
-import {cropMarkup,createCropLoader} from './pdf-crops.js?v=6';
+import {cropMarkup,createCropLoader} from './pdf-crops.js?v=7';
 import {evaluate,total,hasAnswer} from './answer-marking.js?v=2';
 
 const $=id=>document.getElementById(id);

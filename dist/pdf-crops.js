@@ -1,4 +1,4 @@
-import {loadPdfJs, openPdfDocument} from './continuous-pdf.js?v=5';
+import {loadPdfJs, openPdfDocument} from './continuous-pdf.js?v=6';
 
 export function cropMarkup(crop, label) {
   if (crop.image) {
@@ -20,9 +20,11 @@ export function createCropLoader() {
   const documents = new Map();
   const previews = new Map();
   const pending = new Set();
-  let cachedPixels = 0;
+  const running = new Map();
+  let cachedPixels = 0, opening = 0;
 
   function copy(target, source) {
+    observer?.unobserve(target);
     target.width = source.width;
     target.height = source.height;
     target.getContext('2d').drawImage(source, 0, 0);
@@ -30,7 +32,18 @@ export function createCropLoader() {
     retentionObserver?.observe(target);
   }
 
-  async function draw(canvas) {
+  function cancel(canvas) {
+    pending.delete(canvas);
+    const job = running.get(canvas);
+    if (!job) return;
+    running.delete(canvas);
+    job.render?.cancel();
+    // Keep the shared PDF.js download alive. Another visible crop can
+    // reuse it immediately, without waiting behind the abandoned render.
+  }
+
+  async function draw(canvas, job) {
+    const stale = () => running.get(canvas) !== job || !canvas.isConnected;
     const source = canvas.dataset.pdfCrop;
     const {pdf: url, page: number, crop: [x, y, width, height]} = JSON.parse(decodeURIComponent(source));
     const displayWidth = canvas.getBoundingClientRect().width;
@@ -45,19 +58,25 @@ export function createCropLoader() {
       return;
     }
     const pdfjs = await loadPdfJs();
-    if (!canvas.isConnected) return;
+    if (stale()) return;
 
     let entry = documents.get(url);
     if (!entry) {
       const task = openPdfDocument(pdfjs, url, 'preview');
-      entry = {task, users: 0};
+      opening++;
+      const ready = task.promise.finally(() => { opening--; });
+      entry = {task, ready, users: 0};
     }
     documents.delete(url);
     documents.set(url, entry);
     entry.users++;
+    let loaded = false;
     try {
-      const page = await (await entry.task.promise).getPage(number);
-      if (!canvas.isConnected) return;
+      const pdf = await entry.ready;
+      loaded = true;
+      if (stale()) return;
+      const page = await pdf.getPage(number);
+      if (stale()) return;
       const natural = page.getViewport({scale: 1});
       const cropWidth = natural.width * width;
       const cropHeight = natural.height * height;
@@ -69,7 +88,9 @@ export function createCropLoader() {
       const context = preview.getContext('2d');
       context.fillStyle = '#fff';
       context.fillRect(0, 0, preview.width, preview.height);
-      await page.render({canvasContext: context, viewport, transform: [1, 0, 0, 1, -viewport.width * x, -viewport.height * y]}).promise;
+      job.render = page.render({canvasContext: context, viewport, transform: [1, 0, 0, 1, -viewport.width * x, -viewport.height * y]});
+      await job.render.promise;
+      if (stale()) return;
       const previous = previews.get(key);
       if (previous) cachedPixels -= previous.width * previous.height;
       previews.set(key, preview);
@@ -78,9 +99,11 @@ export function createCropLoader() {
         const [oldKey, oldest] = previews.entries().next().value;
         previews.delete(oldKey);
         cachedPixels -= oldest.width * oldest.height;
+        oldest.width = oldest.height = 1;
       }
       if (canvas.isConnected) copy(canvas, preview);
     } catch (error) {
+      if (loaded && stale()) return;
       if (documents.get(url) === entry) documents.delete(url);
       throw error;
     } finally {
@@ -95,17 +118,22 @@ export function createCropLoader() {
     }
   }
 
-  let running = 0;
   function drain() {
-    while (running < 2 && pending.size) {
+    // Bound stale fetches during long flings as well as concurrent renders.
+    while (running.size < 2 && opening < 4 && pending.size) {
       const canvas = pending.values().next().value;
       pending.delete(canvas);
+      if (running.has(canvas)) continue;
       if (!canvas.isConnected || canvas.closest('[hidden]')) {
+        observer?.unobserve(canvas);
         delete canvas.dataset.ready;
         continue;
       }
-      running++;
-      draw(canvas).catch(error => {
+      const job = {};
+      running.set(canvas, job);
+      draw(canvas, job).catch(error => {
+        if (running.get(canvas) !== job || !canvas.isConnected) return;
+        observer?.unobserve(canvas);
         canvas.dataset.ready = 'error';
         const fallback = canvas.nextElementSibling;
         if (fallback?.hasAttribute('data-crop-fallback')) {
@@ -114,7 +142,7 @@ export function createCropLoader() {
         }
         console.error(error);
       }).finally(() => {
-        running--;
+        if (running.get(canvas) === job) running.delete(canvas);
         drain();
       });
     }
@@ -122,9 +150,9 @@ export function createCropLoader() {
 
   const observer = typeof IntersectionObserver === 'function' ? new IntersectionObserver(entries => {
     for (const {target, isIntersecting} of entries) {
-      if (!isIntersecting || target.closest('[hidden]')) continue;
-      observer.unobserve(target);
-      pending.add(target);
+      if (!target.isConnected) observer.unobserve(target);
+      if (!isIntersecting || !target.isConnected || target.closest('[hidden]')) cancel(target);
+      else if (!running.has(target)) pending.add(target);
     }
     drain();
   }, {rootMargin: '180px 0px'}) : null;
@@ -176,6 +204,7 @@ export function createCropLoader() {
       observer?.disconnect();
       retentionObserver?.disconnect();
       pending.clear();
+      for (const canvas of running.keys()) cancel(canvas);
     }
   };
 }

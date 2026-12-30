@@ -244,6 +244,7 @@ function stepFinger(dt){
  const n=Math.ceil(dt*150),s=dt/n;
  const inContact=p.held||p.fresh||dist>.01;
  const softness=.36*size;
+ const soft2=softness*softness,stretch=inContact?260:52;
  p.speed+=(min(speed/540,1)-p.speed)*(1-exp(-dt*22));
  let near=0;
  for(let step=1;step<=n;step++){
@@ -257,7 +258,8 @@ function stepFinger(dt){
        const u=ox[i],v=oy[i];
        const rx=X[i]+u-x,ry=Y[i]+v-y;
        const d2=(rx*rx+ry*ry)/r2;
-       const weight=d2<1?(1-d2)**3*fade[i]:0;
+       const falloff=1-d2;
+       const weight=falloff>0?falloff*falloff*falloff*fade[i]:0;
        near=max(near,weight);
        if(!weight&&!u&&!v&&!vx[i]&&!vy[i])continue;
        // A light tap parts the filaments. No arbitrary sideways kick.
@@ -267,8 +269,8 @@ function stepFinger(dt){
        // Friction matches the hand locally. Increasing tension lets a long
        // stroke slip onto new strands rather than hitting a hard travel limit.
        const grip=inContact?drag*weight:0;
-       const strain=(u*u+v*v)/(softness*softness);
-       const tension=141+35*weight+(inContact?260:52)*strain;
+       const strain=(u*u+v*v)/soft2;
+       const tension=141+35*weight+stretch*strain;
        const resistance=17+grip+3*strain;
        const spread=inContact?weight*41:0;
        const bendX=ox[i-1]+ox[i+1]-2*u,bendY=oy[i-1]+oy[i+1]-2*v;
@@ -300,8 +302,22 @@ function touchLight(){
  g.addColorStop(0,'#ffffff00');g.addColorStop(.28,'#cbcdfd');
  g.addColorStop(.59,'#72c9ee90');g.addColorStop(1,'#9faefa00');
  ctx.globalAlpha=p.shine;ctx.strokeStyle=g;ctx.lineWidth=unit*1.65;
+ // Outside this square the radial light is fully transparent. Keep one
+ // continuous path per lit strand, even when it crosses the finger twice.
+ const pad=r+4,x0=p.x-pad,x1=p.x+pad,y0=p.y-pad,y1=p.y+pad;
  for(let b=1;b<bands.length;b+=3){
-   ctx.beginPath();trace(bands[b],0,station-1);ctx.stroke();
+   const band=bands[b],X=band.x,Y=band.y;
+   let first=end,last=start,older=0,previous=0;
+   for(let i=start;i<=end+1;i++){
+     const mask=(X[i]<x0?1:X[i]>x1?2:0)|(Y[i]<y0?4:Y[i]>y1?8:0);
+     // Segment i-1 stays inside the convex hull of three controls.
+     if(i>=start+2&&!(mask&previous&older)){
+       first=min(first,i-2);last=i-1;
+     }
+     older=previous;previous=mask;
+   }
+   if(last<=first)continue;
+   ctx.beginPath();trace(band,first,last);ctx.stroke();
  }
  ctx.globalAlpha=1;
 }
@@ -528,6 +544,23 @@ function inertia(dt){
 const gems=[[31,192,180],[53,172,238],[59,115,238],[111,94,233],[167,104,231],[237,128,188],[245,153,104],[245,207,109],[120,216,171]];
 const bands=layers.map(L=>({...L,x:row(),y:row()}));
 const line=(A,i)=>.5*(A[i]+A[i+1]);
+// Crop only the tails that are entirely beyond the same screen edge.
+// The two end controls and all facet closures stay outside the viewport.
+// Use the actual deformed geometry so a swipe can pull a tail back on screen.
+let start=0,end=count-1;
+function trimTails(){
+ const extent=portrait?h:w;
+ for(let i=0;i<=station;i++){
+   let j=0;
+   while(j<bands.length&&(portrait?bands[j].y:bands[j].x)[i]<-4)j++;
+   if(j<bands.length){start=max(0,i-2);break}
+ }
+ for(let i=station;i>=0;i--){
+   let j=0;
+   while(j<bands.length&&(portrait?bands[j].y:bands[j].x)[i]>extent+4)j++;
+   if(j<bands.length){end=min(station-1,i+1);break}
+ }
+}
 
 let clock=0,front=0,sign=1,intensity=1,gleam=0,duration=3.15;
 function place(b){
@@ -557,7 +590,6 @@ function mist(x,y,r,fill){
  ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2);
 }
 function drawRibbon(t){
- const end=station-1;
  // Rotate a broad silver reflection independently of the ribbon. Gradients
  // are shared across the frame, so crossings do not multiply draw calls.
  const tilt=.42*sin(.37*t)+.32;
@@ -567,7 +599,7 @@ function drawRibbon(t){
                    ['#b1c0d1','#ecf4fa','#9fafc3','#ffffff','#bccbdd'];
  for(let i=0;i<=12;i++)glass.addColorStop(i/12,ramp[i%ramp.length]);
  function facet(lo,hi,ink,amount){
-   ctx.beginPath();trace(bands[lo],0,end);closeBand(lo,hi,0,end);
+   ctx.beginPath();trace(bands[lo],start,end);closeBand(lo,hi,start,end);
    ctx.fillStyle=ink;ctx.globalAlpha=amount;ctx.fill();
  }
  facet(3,48,dark?'#405269':'#e0e9f1',dark?.24:.37);
@@ -583,14 +615,15 @@ function drawRibbon(t){
    ctx.strokeStyle=pearl?bright:j%5===2?glint:glass;
    ctx.lineWidth=unit*(pearl?1.16:edge?.9:.75);
    ctx.globalAlpha=(pearl?.96:edge?.60:.49+.23*band.shine+.06*sin(t+band.v*17))*(dark?.72:1);
-   ctx.beginPath();trace(band,0,end);ctx.stroke();
+   ctx.beginPath();trace(band,start,end);ctx.stroke();
  }
  // Only a short section disperses into colour. Parameter-space sampling
  // prevents a reflection from jumping to an unrelated overlapping fold.
  if(gleam>.001){
   const left=max(0,Math.floor((front-.085)*station));
-  const right=min(end,Math.ceil((front+.085)*station));
-  if(right>left){
+  const right=min(station-1,Math.ceil((front+.085)*station));
+  const from=max(left,start),to=min(right,end);
+  if(to>from){
    const guide=bands[35],x=guide.x,y=guide.y;
    const fire=ctx.createLinearGradient(x[left],y[left],x[right],y[right]);
    fire.addColorStop(0,'rgba(225,244,255,0)');
@@ -602,7 +635,7 @@ function drawRibbon(t){
    ctx.strokeStyle=fire;ctx.lineWidth=unit*1.5;
    for(let j=3;j<51;j+=2){
      ctx.globalAlpha=gleam*(.42+.28*cos(j*.4+t));
-     ctx.beginPath();trace(bands[j],left,right);ctx.stroke();
+     ctx.beginPath();trace(bands[j],from,to);ctx.stroke();
    }
   }
  }
@@ -657,6 +690,7 @@ function paint(t,age,dir=1,power=1,dt=0){
  if(finger&&dt>0)stepFinger(dt);
  if(finger)applyFinger();
  if(ripple)disturb();
+ trimTails();
  const radius=min(w,h);
  if(quality<2&&gleam>.001){
    ctx.globalAlpha=min(1,gleam*power*.26);
@@ -732,7 +766,8 @@ function playState(value){
   if(redraw&&w&&h&&!practice&&visible&&!doc.hidden)draw();
 }
 function eligibility(){
-  practice=hiddenPage||!!panel?.open||root.hidden||html.classList.contains('nb-directory')||(root.id==='cover'&&location.hash==='#subjects');
+  // The launch transition only needs the last frame for its CSS fade.
+  practice=hiddenPage||!!panel?.open||root.hidden||html.classList.contains('nb-depart')||html.classList.contains('nb-directory')||(root.id==='cover'&&location.hash==='#subjects');
   syncMotion();
   if(doc.hidden||practice||!visible||paused)clear();
   fit();run();

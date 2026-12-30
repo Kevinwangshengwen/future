@@ -141,8 +141,9 @@
     tabs.className='pp-tabs';tabs.id='pp-units';
     tabs.setAttribute('role','group');tabs.setAttribute('aria-label','切换数学单元');
     units.forEach(v=>{const b=document.createElement('button');b.textContent=v;b.type='button';tabs.append(b)});
-    let ready=false;
+    let ready=false, lastUnit, lastSearch;
     const activate=()=>{
+      if(ready && lastUnit===select.value && lastSearch===location.search)return;
       if(!ready){
         if(!$('#past-results .past-card')&&!$('#past-chapter input')&&!$('#past-results .empty'))return;
         ready=true;
@@ -156,7 +157,9 @@
         });
         select.addEventListener('change',()=>fit(units.indexOf(select.value)));
         tabs.syncValue=()=>fit(units.indexOf(select.value));
-      } else tabs.syncValue();
+      } else if (lastUnit!==select.value) tabs.syncValue();
+      lastUnit=select.value;
+      lastSearch=location.search;
       remember();
     };
     const results=$('#past-results');

@@ -1,13 +1,15 @@
-import {edition} from './paper-edition.js';
 import {mountResume} from './practice-records.js?v=1';
-import {rangeBar} from './practice-range.js?v=1';
-let quickRange;
-import {offerSpeedQuiz} from './mcq.js?v=6';
-import {validAnswer} from './mcq-session.js?v=3';
+let quickRange, edition, rangeBar, offerSpeedQuiz, validAnswer, chapterMatches, shuffle;
+// The archive never constructs question cards or starts a quiz.
+async function loadPracticeTools() {
+  [{edition},{rangeBar},{offerSpeedQuiz},{validAnswer},{chapterMatches,shuffle}]=await Promise.all([
+    import('./paper-edition.js'),import('./practice-range.js?v=1'),
+    import('./mcq.js?v=6'),import('./mcq-session.js?v=3'),import('./core.js?v=15')
+  ]);
+}
 import {yearPicker} from './year-picker.js?v=2';
 let picker;
 import {igcseArchive} from './igcse-archive.js?v=1';
-import {chapterMatches, shuffle} from './core.js?v=15';
 
 
 const $ = id => document.getElementById(id);
@@ -593,7 +595,9 @@ function archiveActions(entry, unit, subject, description) {
   if (entry.printPdf) {
       const open = actions.firstElementChild;
       open.className = 'pa-open';
+      if (/^sheet-[a-f0-9]{20}$/.test(entry.firstSheet)) open.dataset.sheet = entry.firstSheet;
       open.textContent = '打开试卷';
+      if (entry.smallPrint) open.dataset.small = 'true';
       open.dataset.layout = entry.workingPages?'每题一页答题区':entry.twoUp?'A4 横向双页':'';
   } else if (entry.qp) {
     const pending = element('span','pa-note','试卷暂不可用');
@@ -748,11 +752,14 @@ async function load() {
   const advanced = Object.hasOwn(advancedSubjects, subject);
   const archiveUrl = school ? 'data/igcse-online-files.json?v=2' : builtInArchive ? 'data/paper-archive.json?v=18' :
     advanced ? 'data/ial-papers.json?v=3' : 'data/extra-papers.json?v=2';
-  const fast=archive?null:await window.practicePack?.(key);
+  const [fast]=await Promise.all([
+    archive && requestedUnit ? null : window.practicePack?.(archive?'archive-'+key:key),
+    archive ? null : loadPracticeTools()
+  ]);
   const embedded=archive && requestedUnit && $('math-archive');
   const compact=embedded ? JSON.parse(embedded.textContent) : null;
   const localFiles = !compact && !fast && (archive || !school)
-    ? json('data/extra-downloads.json?v=6').catch(() => ({})) : {};
+    ? json('data/extra-downloads.json?v=7').catch(() => ({})) : {};
   const provision = (archive && requestedUnit && !compact?.provisional)
     ? json('data/provisional-papers.json?v=1').catch(()=>({})) : null;
   const [response, files, taxonomy, practiceData, archiveSupplement] = compact
@@ -888,7 +895,12 @@ async function load() {
   });
   render();
 }
-import('./account-client.js').then(m=>m.mountAccountLink()).catch(console.error);
+// The static account link already works for a guest.
+try {
+  if(localStorage.getItem('pure-account-session-v1')){
+    import('./account-client.js').then(m=>m.mountAccountLink()).catch(console.error);
+  }
+} catch {}
 load().catch(error => {
   const retry=document.createElement('button');
   retry.textContent='重新加载';retry.onclick=()=>location.reload();

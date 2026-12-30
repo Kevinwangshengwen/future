@@ -1,4 +1,4 @@
-import {ContinuousPdfViewer,loadPdfJs,openPdfDocument} from './continuous-pdf.js?v=5';
+import {ContinuousPdfViewer,loadPdfJs,openPdfDocument} from './continuous-pdf.js?v=6';
 import {total,causes} from './exam-stats.js?v=8';
 
 const esc = text=>String(text??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

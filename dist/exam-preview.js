@@ -1,4 +1,4 @@
-import {cropMarkup,createCropLoader} from './pdf-crops.js?v=5';
+import {cropMarkup,createCropLoader} from './pdf-crops.js?v=7';
 import {practiceKey} from './practice-links.js?v=1';
 
 const loaders=new Map(), banks=new Map();

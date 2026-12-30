@@ -1,6 +1,7 @@
 // Data from Pearson's IAL PDFs and public Grade Converter gradeList.
 // Each paper stores descending boundaries, then optional N, Cap and converter subject.
-const source = fetch('data/ial-grades.json?v=1').then(r=>r.json()).catch(()=>null);
+let dataRequest;
+const gradeData=()=>dataRequest??=fetch('data/ial-grades.json?v=1').then(r=>r.json()).catch(()=>null);
 const portal='https://qualifications.pearson.com/en/support/support-topics/results-certification/';
 function result(row,score) {
   const [bounds,n,cap]=row;
@@ -69,7 +70,7 @@ const gradeStyles=`
 
 class IalGrade extends HTMLElement {
   static async converter(){
-    const data=await source;
+    const data=await gradeData();
     return (paper,score)=>{
       const row=data?.papers?.[paper];
       return row && Number.isInteger(score) && score>=0 && score<=75 ? result(row,score).ums : null;
@@ -77,7 +78,7 @@ class IalGrade extends HTMLElement {
   }
   static observedAttributes=['paper','score'];
   constructor(){super();this.attachShadow({mode:'open'});}
-  connectedCallback(){source.then(data=>{this.data=data;this.draw();});}
+  connectedCallback(){gradeData().then(data=>{this.data=data;this.draw();});}
   attributeChangedCallback(name){
     if(name==='paper')this.draw();
     else this.refresh?.();
@@ -159,7 +160,7 @@ class IalGuide extends HTMLElement {
     const params=new URLSearchParams(location.search);
     const unit=params.get('unit')?.toUpperCase();
     if(params.get('view')!=='archive'||!['P1','P2','P3','P4','M1','S1'].includes(unit))return;
-    const data=await source;
+    const data=await gradeData();
     const row=data?.papers[unit+'-2025-6-base'];
     if(!row||row.length<2)return;
     const star=row[0].length===6;

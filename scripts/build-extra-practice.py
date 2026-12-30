@@ -14,6 +14,7 @@ import tempfile
 import fitz
 from PIL import Image
 from print_maths import build_print_copies, build_other_copies
+from reader_previews import prepare_reader_previews
 from practice_previews import prepare_practice_previews
 from question_crops import compact_question, compact_legacy, page_geometry, pearson_content_box, maths_cut, maths_preview
 from extra_scope import answer_key, migrate_physics, question_scope
@@ -555,11 +556,12 @@ def main():
             if args.output.resolve() == DIST.resolve():
                 build_print_copies(DIST, cache, downloads, download)
                 build_other_copies(DIST, cache, downloads, catalog, workers)
-            (args.output/'data/extra-downloads.json').write_text(json.dumps(downloads, separators=(',', ':'))+'\n')
             if args.output.resolve() == DIST.resolve():
                 compact_legacy(DIST)
                 migrate_physics(DIST)
                 prepare_practice_previews(DIST, workers)
+                prepare_reader_previews(DIST, downloads, workers)
+            (args.output/'data/extra-downloads.json').write_text(json.dumps(downloads, separators=(',', ':'))+'\n')
         with ProcessPoolExecutor(max_workers=workers) as pool:
             for key,stem,rows,error in pool.map(partial(build,cache=cache,dest=assets,fetch=False),jobs,chunksize=1):
                 if error:

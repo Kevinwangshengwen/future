@@ -1,7 +1,7 @@
-import {openReview} from './exam-review.js?v=2';
+import {openReview} from './exam-review.js?v=3';
 import {previousTypes} from './previous-types.js?v=1';
 import {startSync, retention, recoverChecks} from './exam-sync.js?v=5';
-import {mountPreviews,clearPreviews} from './exam-preview.js?v=3';
+import {mountPreviews,clearPreviews} from './exam-preview.js?v=4';
 import {account, mountAccountLink} from './account-client.js';
 import {scoreFromInput, total, selectAttempts, losses, causes, reviewTags, topicName, questionTopics, sortHistory} from './exam-stats.js?v=9';
 

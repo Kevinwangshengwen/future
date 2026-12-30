@@ -4,7 +4,7 @@ import {readFileSync, readdirSync} from 'node:fs';
 const read=file=>readFileSync('dist/'+file,'utf8');
 const loader=read('ui-channel.js'), ui=read('ui-release-r15.js');
 const local=read('local-surface.js');
-assert.match(loader,/import activate from '\.\/ui-release-r15\.js\?v=4'/);
+assert.match(loader,/import activate from '\.\/ui-release-r15\.js\?v=5'/);
 assert.match(loader,/await account\.ready/);
 assert.match(loader,/account\.user\?\.id===id/);
 assert.match(loader,/account\?\.session\?\.user_id===id/);
@@ -27,7 +27,7 @@ for(const page of ['index','past','cs-bank','physics-bank','answer','books','ana
     assert.doesNotMatch(html,/id="pp-tabs"|id="pp-board"|class="pp-pin"|登录 \/ 注册/);
     assert.doesNotMatch(read('home-start.js'),/requireUser\s*\(|account\.html|\.showModal\s*\(/);
     assert.match(read('home-start.js'),/account\.user\?\.id===id/);
-    assert.match(read('home-start.js'),/import activate from '\.\/ui-release-r15\.js\?v=4'/);
+    assert.match(read('home-start.js'),/import activate from '\.\/ui-release-r15\.js\?v=5'/);
     continue;
   }
   if(page==='analysis'){
@@ -35,8 +35,8 @@ for(const page of ['index','past','cs-bank','physics-bank','answer','books','ana
     assert.doesNotMatch(read('analysis.js'),/analysis-guest-notice|['"]login-tip['"]/);
     assert.match(html,/id="cloud-account-link"[^>]+href="account\.html"/);
   }
-  assert.ok(html.includes('src="ui-channel.js?v=19"'),page);
-  assert.ok(html.includes('href="ui-release-r15.js?v=4"'),page);
+  assert.ok(html.includes('src="ui-channel.js?v=20"'),page);
+  assert.ok(html.includes('href="ui-release-r15.js?v=5"'),page);
   assert.doesNotMatch(html,/ui-r1\//);
 }
 for(const page of pages){

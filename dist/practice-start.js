@@ -12,7 +12,7 @@
     if(!pending.has(key))pending.set(key,pack(key).catch(()=>null));
     return pending.get(key);
   };
-  function warm(url){
+  function warm(url,preload=window.practicePack){
     const path=url.pathname.split('/').pop(),p=url.searchParams;
     let key;
     if(path==='answer.html')key=p.get('subject')==='physics'?'physics':'cs';
@@ -21,8 +21,14 @@
       try{previous=JSON.parse(sessionStorage.getItem('pure-past-filters-v1'))?.stage;}catch{}
       key=p.get('stage')||p.get('q')?.slice(0,2)||previous||'P1';
     }else if(path==='cs-bank.html'||path==='physics-bank.html')key=path.split('-')[0];
-    else if(path==='extra-papers.html'&&p.get('view')!=='archive')key=p.get('subject');
-    if(key&&/^(P[1-4]|S1|M1|physics|cs|biology|chemistry|economics|esl|addmaths|cambridge-maths|edexcel-further)$/.test(key))window.practicePack(key);
+    else if(path==='extra-papers.html'&&!p.has('unit')){
+      key=p.get('subject');
+      if(p.get('view')==='archive'&&/^(physics|cs|biology|chemistry|economics|esl|addmaths|cambridge-maths|edexcel-further)$/.test(key)){
+        preload('archive-'+key);
+        return;
+      }
+    }
+    if(key&&/^(P[1-4]|S1|M1|physics|cs|biology|chemistry|economics|esl|addmaths|cambridge-maths|edexcel-further)$/.test(key))preload(key);
   }
   warm(new URL(location.href));
   if(!navigator.connection?.saveData && !/2g/.test(navigator.connection?.effectiveType||'')){
@@ -40,11 +46,14 @@
         return;
       }
       seen.add(a.href);
-      warm(url);
+
+      warm(url,key=>{
+        if(!pending.has(key))fetch('data/start-'+key+'.json.gz?v=5',{priority:'low'}).catch(()=>{});
+      });
       if(url.pathname===location.pathname)return;
       const hint=document.createElement('link');
       hint.rel='prefetch';hint.as='document';hint.href=url.href;document.head.append(hint);
     }
-    for(const name of ['pointerover','focusin','touchstart'])document.addEventListener(name,hover,{passive:true});
+    for(const name of ['pointerover','focusin'])document.addEventListener(name,hover,{passive:true});
   }
 })();

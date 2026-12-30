@@ -22,11 +22,11 @@ html[data-pp-opening]:not([data-pp-moving])::before{content:"";position:fixed;z-
  if(id)window.ppFirstPaint.matches=Promise.resolve(true);
 }catch{document.documentElement.removeAttribute('data-pp-opening')}})();
 </script>
-<link rel="modulepreload" href="ui-channel.js?v=19">
+<link rel="modulepreload" href="ui-channel.js?v=20">
 <link rel="modulepreload" href="paper-actions.js?v=1">
-<link rel="modulepreload" href="ui-release-r15.js?v=4">
+<link rel="modulepreload" href="ui-release-r15.js?v=5">
 <script async src="pp-arrival.js?v=8"></script>
-<script defer src="practice-start.js?v=3"></script><link rel="modulepreload" href="year-picker.js?v=2"><link rel="modulepreload" href="core.js?v=15">
+<script defer src="practice-start.js?v=3"></script><link rel="modulepreload" href="year-picker.js?v=2"><link rel="modulepreload" href="physics-scope.js?v=1">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#ffffff">
 <title>真题档案 · Pure Practice</title>
@@ -36,16 +36,16 @@ html[data-pp-opening]:not([data-pp-moving])::before{content:"";position:fixed;z-
 <link rel="stylesheet" href="physics-bank.css?v=4">
 <link rel="stylesheet" href="site-theme.css?v=4">
 <link rel="stylesheet" href="extra-papers.css?v=9">
-<script type="module" src="ial-grades.js?v=4"></script>
-<script type="module" src="extra-papers.js?v=33"></script>
-<link rel="stylesheet" href="study-header.css?v=1"><link rel="stylesheet" href="practice-ui.css?v=2"><link rel="stylesheet" href="mcq.css?v=3"><script defer src="reading-mode.js?v=1"></script><link rel="stylesheet" href="answer-entry.css?v=2"><link rel="stylesheet" href="practice-range.css?v=1">
+<script type="module" src="ial-grades.js?v=6"></script>
+<script type="module" src="extra-papers.js?v=34"></script>
+<link rel="stylesheet" href="study-header.css?v=1"><link rel="stylesheet" href="practice-ui.css?v=2"><link rel="stylesheet" href="mcq.css?v=3"><script defer src="reading-mode.js?v=2"></script><link rel="stylesheet" href="answer-entry.css?v=2"><link rel="stylesheet" href="practice-range.css?v=1">
 <script>try{if(localStorage.getItem("pp.appearance")==="dark")document.documentElement.dataset.ppTheme="dark"}catch{}</script>
 <link rel="stylesheet" href="pp-shell.css?v=3">
 <link rel="stylesheet" href="pp-study.css?v=2">
 <link rel="stylesheet" href="pp-answer.css?v=2">
 <script>if(new URLSearchParams(location.search).get('view')==='archive')document.documentElement.classList.add('pp-archive')</script>
 <link rel="stylesheet" href="pp-archive.css?v=2">
-<script defer src="pp-shell.js?v=1"></script>
+<script defer src="pp-shell.js?v=4"></script>
 <script defer src="pp-study.js?v=2"></script>
 <script defer src="pp-answer.js?v=1"></script>
 <link rel="manifest" href="manifest.webmanifest?v=3">
@@ -60,7 +60,7 @@ html[data-pp-opening]:not([data-pp-moving])::before{content:"";position:fixed;z-
   content:"正在载入整卷…";display:block;min-height:190px;padding-block:14px;color:var(--pp-muted);
 }
 </style>
-<script type="module" src="ui-channel.js?v=19"></script>
+<script type="module" src="ui-channel.js?v=20"></script>
 <script>
 // Keep navigation interactive during a multi-document change.
 // This runs after the default style so the transition cannot snapshot the tray.

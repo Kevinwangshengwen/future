@@ -2,6 +2,9 @@
 // catalogues, PDFs, account configuration, downloadable files or generated images.
 import {readFileSync as read, writeFileSync as write, readdirSync, copyFileSync, existsSync} from 'node:fs';
 import {resolve,join} from 'node:path';
+import {gzipSync} from 'node:zlib';
+import {createHash} from 'node:crypto';
+import {homeUI, packageControls} from './page-assets.mjs';
 import assert from 'node:assert/strict';
 import {applyClassification} from '../dist/classification.js';
 import {validateBank} from '../dist/core.js';
@@ -19,6 +22,18 @@ if(root!==source){
     if(!/\.(html|js|css|webmanifest|png)$/.test(name))continue;
     copyFileSync(join(source,name),join(root,name));
   }
+}
+// A non-maths archive used to download all schools, download mappings and
+// supplements. Keep the old JSON routes available for legacy clients.
+const downloads=json('extra-downloads'), school=json('igcse-online-files');
+const extra=json('extra-papers'), advanced=json('ial-papers'), recent=json('archive-supplement');
+for(const key of ['physics','cs','chemistry','biology','economics','esl','addmaths','cambridge-maths','edexcel-further']){
+  const catalog=['physics','cs'].includes(key) ? {files:school.files.filter(f=>f.subject===key)} :
+    {[key]:advanced[key]||extra[key]};
+  const files=Object.fromEntries(Object.entries(downloads).filter(([k])=>k.startsWith(key+'-')));
+  const pack={catalog,files,supplement:{[key]:recent[key]}};
+  assert((catalog.files||catalog[key])?.length && Object.keys(files).length, 'Empty archive for '+key);
+  put('data/start-archive-'+key+'.json.gz',gzipSync(JSON.stringify(pack),{level:9}));
 }
 const bank=applyClassification(validateBank(json('bank')),json('classification'));
 // Prior question IDs still belong to historical account imports and backups.
@@ -39,6 +54,7 @@ for(const page of ['past','index','extra-papers','analysis','books','physics-ban
   for(const [,name] of html.matchAll(/<script type="module" src="([\w.-]+[.]js)(?:[?][^"]*)?">/g)){
     for(const [,dep] of get(name).matchAll(/^import .*?from ['"]\.\/([\w.\-?=]+)['"]/gm))hints.add(dep);
   }
+  if(page==='extra-papers')hints.add('continuous-pdf.js?v=6');
   if(page==='past')hints.add('account-client.js');
   if(page==='past')hints.add('note-store.js?v=9');
   const links=[...hints].filter(dep=>!html.includes('href="'+dep+'"')).map(dep=>'<link rel="modulepreload" href="'+dep+'">').join('');
@@ -53,7 +69,7 @@ for(const page of ['past','index','extra-papers','analysis','books','physics-ban
     assert(!/<\/script/i.test(engine));
     html=html.replace('<script src="diamond.js?v=1"></script>',()=>'<script>'+engine+'</script>');
     // Ship the public UI in the HTML, independent of cached JS or account APIs.
-    const ui=get('ui-release-r15.js').replace('export default async function activate','async function activate');
+    const ui=homeUI(get('ui-release-r15.js')).replace('export default async function activate','async function activate');
     const main=get('home-start.js').replace(/^import .*;$/gm,'');
     const sourceText=[get('pp-shell.js'),get('pp-home.js'),ui,main].join('\n;\n');
     assert(!/<\/script/i.test(sourceText));
@@ -65,13 +81,19 @@ for(const page of ['past','index','extra-papers','analysis','books','physics-ban
     // Inline the small registration too, so the cached cover needs no subrequests.
     html=html.replace('<script defer src="pwa.js?v=1"></script>',()=>'<script data-file="pwa.js?v=1">'+get('pwa.js')+'</script>');
   }
+  if(page==='books' && existsSync(join(root,'data/book-covers.json'))){
+    const covers=json('book-covers');
+    html=html.replace(/data-book="(P[123])"/g,(attr,key)=>/^sheet-[a-f0-9]{20}$/.test(covers[key])?
+      attr+' data-cover="'+covers[key]+'"':attr);
+  }
+  if(page!=='index') html=packageControls(html,get,put);
   put(path,html);
 }
 // Tie the service worker revision to the actual public files, including
 // future home edits. Otherwise a cache-first HTML page could stay stale.
-const {createHash}=await import('node:crypto');
+
 const shellHash=createHash('sha256');
-for(const name of ['index.html','offline.html','offline.js','pwa.js','pp-shell.css','offline.css','manifest.webmanifest','local-surface.js','pure-180.png','pure-192.png'])shellHash.update(get(name));
+for(const name of ['index.html','assets/pdfjs/pdf.mjs','assets/pdfjs/pdf.worker.mjs','continuous-pdf.js','offline.html','offline.js','pwa.js','pp-shell.css','offline.css','manifest.webmanifest','local-surface.js','pure-180.png','pure-192.png'])shellHash.update(get(name));
 put('sw.js',get('sw.js').replace(/const shell=prefix\+'[^']+';/,"const shell=prefix+'"+shellHash.digest('hex').slice(0,16)+"';"));
 console.log('Prepared mobile pages and verified all '+known.length+' original question identities');
 

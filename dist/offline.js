@@ -4,7 +4,7 @@ const base=new URL('./',location.href).href;
 const url=path=>new URL(path,base).href;
 const readerCache='pure-practice:reader:'+base+':1';
 const bookCache='pure-practice:books:'+base+':1';
-const dependencies=['continuous-pdf.js?v=5','assets/pdfjs/pdf.mjs','assets/pdfjs/pdf.worker.mjs'].map(url);
+const dependencies=['continuous-pdf.js?v=6','assets/pdfjs/pdf.mjs','assets/pdfjs/pdf.worker.mjs'].map(url);
 const books=[['P1',24980915],['P2',24813118],['P3',14362757]];
 const megabytes=n=>(n/1048576).toFixed(1)+' MB';
 const path=id=>url('assets/'+id.toLowerCase()+'.pdf');
@@ -36,7 +36,7 @@ addEventListener('resize',()=>{if($('reader').open)viewer?.resize();});
 async function openBook(id){
   const n=++token;
   const [{ContinuousPdfViewer,loadPdfJs},response]=await Promise.all([
-    import('./continuous-pdf.js?v=5'),caches.open(bookCache).then(c=>c.match(path(id)))
+    import('./continuous-pdf.js?v=6'),caches.open(bookCache).then(c=>c.match(path(id)))
   ]);
   if(!response)throw Error();
   const [pdfjs,data]=await Promise.all([loadPdfJs(),response.arrayBuffer()]);
