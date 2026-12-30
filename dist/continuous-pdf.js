@@ -80,7 +80,8 @@ function getPdfWorker(pdfjs, channel) {
   return worker;
 }
 
-export function openPdfDocument(pdfjs, url, channel = 'reader') {
+export function openPdfDocument(pdfjs, url, channel = 'reader', data = null) {
+  if (data) return pdfjs.getDocument({data, worker:getPdfWorker(pdfjs,channel), isEvalSupported:false});
   const options = {url, worker: getPdfWorker(pdfjs, channel), isEvalSupported: false};
   if (new URL(url, location.href).origin === location.origin) {
     Object.assign(options, {disableAutoFetch: true, disableStream: true, rangeChunkSize: channel === 'book' ? 262144 : 131072});

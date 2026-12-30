@@ -81,7 +81,11 @@ async function act(id,size,action){
 }
 async function render(){
   const data=await caches.open(bookCache),resources=await caches.open(readerCache);
-  const ready=(await Promise.all(dependencies.map(u=>resources.match(u)))).every(Boolean);
+  // Books saved with v5 still work while offline. The service worker can
+  // fall back to that viewer when v6 hasn't been loaded on this device yet.
+  const ready=(await Promise.all(dependencies.map(async (u,i)=>
+    await resources.match(u) || (i===0 && await resources.match(url('continuous-pdf.js?v=5')))
+  ))).every(Boolean);
   $('shelf').replaceChildren();
   for(const [id,size] of books){
     const saved=!!await data.match(path(id));

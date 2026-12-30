@@ -29,7 +29,7 @@ async function openBook(unit,firstSheet){
   $('#book-message').textContent='正在载入连续页面…';
   $('#book-zoom').textContent='适合宽度';
   $('#book-page').textContent='1 / –';
-  if(firstSheet){
+  if(firstSheet && navigator.onLine!==false){
     cover=document.createElement('img');
     cover.className='ba-first-sheet';
     cover.alt=unit+' 教材封面预览';
@@ -43,7 +43,7 @@ async function openBook(unit,firstSheet){
   try{
     const [pdfjs,local]=await Promise.all([loadPdfJs(),savedCopy(url)]);
     if(n!==token)return;
-    task=local?pdfjs.getDocument({data:local,isEvalSupported:false}):openPdfDocument(pdfjs,url,'book');
+    task=openPdfDocument(pdfjs,url,'book',local);
     const doc=await task.promise;
     if(n!==token)return;
     $('#book-message').textContent='';
