@@ -213,7 +213,7 @@
 @media screen {
   html.pp-beta .ba-reader .ba-body{position:relative}
   .ba-first-sheet:not([hidden]){display:block;background:white;pointer-events:none}
-  .ba-body>.ba-first-sheet{width:min(1100px,100% - 28px);margin:14px auto}
+  .ba-body>.ba-first-sheet{position:absolute;inset:12px 0 auto;width:min(1100px,100% - 28px);margin:0 auto}
   .continuous-pdf-page>.ba-first-sheet{position:absolute;inset:0;width:100%;height:100%}
   html.pp-beta.pp-archive .ba-reader p.ba-loading[role=status]:not([hidden]){
     inset:auto auto calc(12px + env(safe-area-inset-bottom)) 50%;transform:translateX(-50%);
