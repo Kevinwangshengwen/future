@@ -306,8 +306,8 @@ function paperKey(key, entry) {
 
 function addCrops(container, files, label) {
   files.forEach(([name, width, height, sourcePage]) => {
-    const preview=document.createElement('a');
-    preview.href='assets/extra-practice/'+name+'?v=clear1&rev=2';preview.target='_blank';preview.rel='noopener';preview.className='exam-image-link';
+    const preview = document.createElement('span');
+    preview.className = 'exam-image-link';
     const img = document.createElement('img');
     img.src = 'assets/extra-practice/' + name + '?v=clear1&rev=2';
     img.width = width;

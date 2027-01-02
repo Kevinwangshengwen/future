@@ -7,7 +7,7 @@
 .exam-row a, .archive-sources a { font-size: .875rem; color: var(--ink); }
 .exam-format { margin-inline-start: .5rem; color: var(--muted); font-size: .8rem; }
 .archive-sources { margin-top: 1.2rem; }
-.exam-image-link { display:block;cursor:zoom-in; }
+.exam-image-link { display:block; }
 .extra-list { min-width: 0; }
 .topbar nav [hidden], .archive-controls [hidden], #extra-tools[hidden] { display: none; }
 #extra-chapters .physics-chapter-head { border-bottom: 0; }

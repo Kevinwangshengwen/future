@@ -17,10 +17,10 @@
 .rewrite-figure figcaption{font:italic 14px/1.4 var(--exam-font);color:#111;margin-top:8px}
 .past-images{padding:20px 24px 8px}
 .past-images figure{margin:0 auto 10px;max-width:740px}
-.past-image-link{display:block;width:100%;padding:0;border:0;background:#fff;text-align:left;cursor:zoom-in}
+.past-image-link{display:block;width:100%;padding:0;border:0;background:#fff;text-align:left}
 .past-image-link:hover{filter:none}
 .past-crop{display:block;position:relative;overflow:hidden;width:100%;background:#fff}
-.past-crop img{position:absolute;display:block;height:auto;margin:0;border:0;border-radius:0;cursor:zoom-in}
+.past-crop img{position:absolute;display:block;height:auto;margin:0;border:0;border-radius:0}
 @media(max-width:760px){
  .exam-text{font-size:17px;line-height:1.6;padding:20px 16px 8px}
  .exam-text .part,.exam-text .subpart{gap:7px;margin:14px 0}
