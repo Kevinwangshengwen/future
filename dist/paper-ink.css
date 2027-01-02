@@ -1,0 +1,12 @@
+/* Touching page edges give the pen one continuous surface, also during review. */
+#desk #sheets figure:has(>.ink){
+  margin-block:0;
+  border-top:0;
+  padding-top:0;
+}
+#desk #sheets.writing .ink{
+  user-select:none;
+  -webkit-user-select:none;
+  -webkit-touch-callout:none;
+}
+#desk #sheets .fallback:not([hidden])~.ink{pointer-events:none}

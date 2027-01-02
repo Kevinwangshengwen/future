@@ -8,7 +8,7 @@ import {cropMarkup,createCropLoader} from './pdf-crops.js?v=7';
 import {evaluate,total,hasAnswer,hasWriting,needsConfirmation,missingRows} from './answer-marking.js?v=3';
 import {subjects,loadCatalog} from './answer-catalog.js?v=1';
 import {mountHub} from './answer-hub.js?v=1';
-import {mountPad,showScript,toggleHand} from './answer-ink.js?v=1';
+import {mountPad,showScript,toggleHand} from './answer-ink.js?v=2';
 import {structure} from './answer-maths.js?v=1';
 
 const $=id=>document.getElementById(id);
@@ -307,7 +307,7 @@ function renderPaper(){
   }
   for(const el of $('sheets').querySelectorAll('[data-pdf-crop]'))crops.observe(el);
   for(const el of $('sheets').querySelectorAll('img:not([data-pdf-crop])'))el.onerror=()=>{el.hidden=true;el.parentElement.querySelector('.fallback').hidden=false};
-  for(const layer of $('sheets').querySelectorAll('.ink'))wireDrawing(layer);
+  wireDrawing([...$('sheets').querySelectorAll('.ink')]);
   $('paper-hint').textContent=reference?'本题评分标准原图。分档、同义答案和过程分请以原表为准。':q.contextPages?'本题含预发布材料，请向下滑动查看全部题干。':'';
   $('paper-scroll').scrollTop=scrolls[+reference]||0;
   $('paper-scroll').scrollLeft=0;
@@ -335,6 +335,7 @@ function syncTargets(){
       t.disabled=run.finished;
       t.onclick=()=>{
         if(pen||run.finished)return;
+        if(board)useKeyboard(i);
         const part=$('fields').querySelector('[data-index="'+i+'"]');
         part.querySelector('[data-choice="'+letter+'"]').click();
         $('fields').scrollTop+=part.getBoundingClientRect().top-$('fields').getBoundingClientRect().top;
@@ -358,17 +359,18 @@ function showInk(){
   $('sheets').classList.toggle('writing',pen);
   $('pen').setAttribute('aria-pressed',pen);
   $('undo').disabled=!hasInk();
-  for(const layer of $('sheets').querySelectorAll('.ink')){
+  const layers=$('sheets').querySelectorAll('.ink');
+  for(const layer of layers){
     layer.setAttribute('viewBox','0 0 1000 1000');layer.setAttribute('preserveAspectRatio','none');
     layer.replaceChildren();
-    forms[q.id].forEach((_,i)=>{
-      for(const stroke of value(q,i).ink || []){
-        if(stroke.page!==+layer.dataset.page)continue;
-        drawLine(layer,stroke);
-      }
-    });
   }
-  if(pen)$('paper-hint').textContent='正在为 '+questionName(q)+forms[q.id][active].label+' 书写。再次点笔可滚动试卷。';
+  if(layers.length)forms[q.id].forEach((_,i)=>{
+    for(const stroke of value(q,i).ink || []){
+      if(layers[stroke.page])drawLine(layers[stroke.page],stroke);
+      for(const part of stroke.continuation||[])if(layers[part.page])drawLine(layers[part.page],part);
+    }
+  });
+  if(pen)$('paper-hint').textContent='正在为 '+questionName(q)+forms[q.id][active].label+' 书写，可跨页连写。再点笔可滚动。';
   else if(!run.finished)$('paper-hint').textContent='点笔可在原题上画图、连线或标注。';
 }
 function drawLine(layer,stroke){
@@ -376,29 +378,67 @@ function drawLine(layer,stroke){
   line.setAttribute('points',stroke.d);layer.append(line);
   return line;
 }
-function wireDrawing(layer){
-  let stroke,line,rect,owner;
-  function point(e){
-    return Math.round((e.clientX-rect.left)/rect.width*1000)+','+Math.round((e.clientY-rect.top)/rect.height*1000);
+function wireDrawing(layers){
+  // Capture on the starting page throughout. Each fragment uses its own
+  // page's coordinates so a resize or a new PDF preview won't shift the ink.
+  let drag=null;
+  const unit=n=>Math.round(1000*Math.min(1,Math.max(0,n)));
+  function point(x,y){
+    const {part,rects}=drag,box=rects[part.page],svg=layers[part.page];
+    const p=svg.createSVGPoint();
+    p.x=unit((x-box.left)/box.width);
+    p.y=unit((y-box.top)/box.height);
+    const xy=p.x+','+p.y;
+    if(!part.d){
+      part.d=xy+' '+xy;
+      drag.line=drawLine(svg,part);
+    }else if(xy!==drag.last){
+      part.d+=' '+xy;
+      drag.line.points.appendItem(p);
+    }
+    drag.last=xy;
   }
-  layer.onpointerdown=e=>{
-    if(!pen || run.finished || !e.isPrimary || e.button!==0)return;
-    e.preventDefault();rect=layer.getBoundingClientRect();owner=active;
-    layer.setPointerCapture(e.pointerId);
-    const pos=point(e);
-    stroke={page:+layer.dataset.page,d:pos+' '+pos,time:Date.now()};
-    line=drawLine(layer,stroke);
-    (edit(current(),owner).ink??=[]).push(stroke);
-  };
-  layer.onpointermove=e=>{
-    if(!stroke||!layer.hasPointerCapture(e.pointerId))return;
-    stroke.d+=' '+point(e);line.setAttribute('points',stroke.d);
-  };
-  layer.onlostpointercapture=()=>{
-    if(!stroke)return;
-    stroke=null;$('undo').disabled=false;navigation();save();
+  function move({clientX:x,clientY:y}){
+    const d=drag;
+    // Interpolate both ends of every crossed seam, even in a fast flick.
+    while(true){
+      const page=d.part.page,box=d.rects[page];
+      const dir=y>d.y&&y>box.bottom?1:y<d.y&&y<box.top?-1:0;
+      if(!dir||!d.rects[page+dir])break;
+      const edge=dir===1?box.bottom:box.top;
+      const cut=d.x+(x-d.x)*Math.max(0,(edge-d.y)/(y-d.y));
+      point(cut,edge);
+      d.part={page:page+dir};
+      (d.stroke.continuation??=[]).push(d.part);
+      point(cut,edge);
+    }
+    point(x,y);d.x=x;d.y=y;
+  }
+  function finish(e){
+    if(!drag||drag.id!==e.pointerId)return;
+    if(e.type==='pointerup')move(e);
+    const {owner}=drag;
+    drag=null;$('undo').disabled=false;navigation();save();
     const info=$('ink-'+owner);if(info)info.textContent='已在原图书写';
-  };
+  }
+  layers.forEach((layer,page)=>{
+    layer.onpointerdown=e=>{
+      if(drag||!pen||run.finished||!e.isPrimary||e.button!==0)return;
+      e.preventDefault();
+      layer.setPointerCapture(e.pointerId);
+      const stroke={page,time:Date.now()};
+      drag={stroke,part:stroke,id:e.pointerId,owner:active,x:e.clientX,y:e.clientY,
+        rects:layers.map(el=>el.getBoundingClientRect())};
+      point(e.clientX,e.clientY);
+      (edit(current(),active).ink??=[]).push(stroke);
+    };
+    layer.onpointermove=e=>{
+      if(!drag||drag.id!==e.pointerId)return;
+      for(const sample of e.getCoalescedEvents?.()||[])move(sample);
+      move(e);
+    };
+    layer.onpointerup=layer.onpointercancel=layer.onlostpointercapture=finish;
+  });
 }
 function undo(){
   const q=current();let newest=0,part;
@@ -479,9 +519,8 @@ function widget(form,a,kind,i,result,key){
   if(kind==='number'){
     if(readonly)return (a.work?textField('work',a.work):'')+'<div class="final-answer">最终答案 '+esc(a.text||'未填写')+'</div>';
     const working=textField('work',a.work,'计算过程与公式',3);
-    if(showPad(a))content+='<details class="supplement" '+(a.work?'open':'')+'><summary>键入计算过程</summary>'+working+'</details>';
-    else content+=working;
-    content+='<label class="result-line">最终答案<input type="text" data-field="text" autocomplete="off" maxlength="250" placeholder="'+(maths?'可直接输入或确认上方手写结果':'数值和单位，可用科学计数法')+'" value="'+esc(a.text)+'"></label>';
+    content+=working;
+    content+='<label class="result-line">最终答案<input type="text" data-field="text" autocomplete="off" maxlength="250" placeholder="'+(maths?'可直接输入或确认手写结果':'数值和单位，可用科学计数法')+'" value="'+esc(a.text)+'"></label>';
   }else{
     const rows=kind==='code'?Math.max(9,Math.min(20,(form.marks||4)+5)):kind==='short'?2:kind==='draw'?2:Math.min(10,(form.marks||2)+2);
     content+=textField('text',a.text,kind==='code'?'输入伪代码、程序或 SQL':kind==='draw'?'可补充说明或文字答案':kind==='short'?'填写答案':'分点作答，每个要点可单独换行',rows,kind==='code'?'code':'');
@@ -508,7 +547,7 @@ function feedback(a,r,key){
   if(key.page)s+='<button class="plain" data-scheme="'+key.page+'">评分表 · 第 '+key.page+' 页</button>';
   return s+'</div>';
 }
-const showPad=a=>!run.finished && (a.writing??(maths && (!hasAnswer(a)||!!a.hand)));
+let board=null;
 function part(q,i){
   const form=forms[q.id][i],a=value(q,i),kind=a.kind||form.kind;
   const key=run.finished?keys[q.id]?.[i]||{manual:true}:{};
@@ -518,12 +557,12 @@ function part(q,i){
   if(run.finished)html+='<div class="space"></div>'+award(q,form,i,result);
   else html+='<span>'+(form.marks===null?'见原题':form.marks+' 分')+'</span><div class="space"></div>'+
     '<button class="plain erase" data-erase="'+i+'" aria-label="清空 '+label+'" '+(hasAnswer(a)?'':'hidden')+'>清空</button>'+
-    toggleHand(showPad(a))+'<select class="format" aria-label="'+esc(questionName(q)+form.label)+' 答题方式" data-kind>'+Object.keys(types).filter(k=>k!=='truth'||form.kind==='truth').map(k=>'<option value="'+k+'" '+(k===kind?'selected':'')+'>'+types[k]+'</option>').join('')+'</select>';
+    toggleHand()+'<select class="format" aria-label="'+esc(questionName(q)+form.label)+' 答题方式" data-kind>'+Object.keys(types).filter(k=>k!=='truth'||form.kind==='truth').map(k=>'<option value="'+k+'" '+(k===kind?'selected':'')+'>'+types[k]+'</option>').join('')+'</select>';
   html+='</div>';
   if(run.finished&&form.marks===null)html+='<button class="plain" data-maximum>按原卷设置满分'+(result.max?' · '+result.max:'')+'</button>';
   const ink=run.finished && a.ink?.length;
   if(form.checkable&&!run.finished)html+='<div class="hand-hint">交卷后核对数值'+(form.dp!=null?' · '+form.dp+' 位小数':form.sf!=null?' · '+form.sf+' 位有效数字':'')+(form.unit?' · '+esc(form.unit):'')+'</div>';
-  if(showPad(a)||run.finished&&hasWriting(a))html+='<div class="pad-host"></div>';
+  if(run.finished&&hasWriting(a))html+='<div class="pad-host"></div>';
   else if(hasWriting(a))html+='<button class="plain hand-reminder" data-writing>'+(needsConfirmation(a)?'手写答案待确认':'已保留手写稿')+'</button>';
   if(ink)html+='<button class="plain" data-ink>查看原题笔迹</button>';
   if(!(ink||run.finished&&hasWriting(a))||hasAnswer({...a,ink:null,hand:null}))html+=widget(form,a,kind,i,result,key);
@@ -536,37 +575,79 @@ function part(q,i){
 }
 function bindPads(container,i){
   const host=container.querySelector('.pad-host');
-  if(!host)return;
-  const q=current(),form=forms[q.id][i],a=edit(q,i);
-  if(run.finished){showScript(host,a);return}
-  const kind=a.kind||form.kind;
-  mountPad(host,{label:questionName(q)+form.label,kind,answer:a,select:()=>{active=i},
+  if(host)showScript(host,value(current(),i));
+}
+function closeBoard(){
+  board?.dispose();board=null;
+  $('whole-pad').hidden=true;
+  $('fields').hidden=false;
+  $('write-page').hidden=run.finished;
+  $('write-page').textContent='整页手写';
+}
+function useKeyboard(i){
+  run.fullPage=false;
+  closeBoard();
+  renderEntries();navigation();save();
+  goPart(run.at,i);
+}
+function useBoard(i=0){
+  if(run.finished)return;
+  if(board){board.jump(i);return}
+  const q=current();
+  const parts=forms[q.id].map((f,k)=>{
+    const answer=edit(q,k);
+    return {answer,kind:answer.kind||f.kind,marks:f.marks,label:questionName(q)+f.label};
+  });
+  $('fields').hidden=true;
+  $('whole-pad').hidden=false;
+  $('write-page').textContent='答题卡';
+  board=mountPad($('whole-pad'),{parts,subject,start:i,keyboard:useKeyboard,
+    select:k=>{active=k;if(pen)showInk()},
     change:()=>{navigation();save()},
-    apply:text=>{
-      if(run.finished||q!==current())return false;
+    apply:(k,text)=>{
+      if(run.finished||q!==current()||!board)return false;
+      const {answer:a,kind}=parts[k],container=$('fields').children[k];
       if(kind==='choice'){
         if(a.choice&&a.choice!==text&&!confirm('用 '+text+' 替换当前选项 '+a.choice+'？'))return false;
-        a.choice=text;
-        for(const b of container.querySelectorAll('[data-choice]')){
-          b.setAttribute('aria-pressed',b.dataset.choice===text);b.firstElementChild.textContent=b.dataset.choice===text?'✓':'';
+        a.choice=text;syncTargets();return true;
+      }
+      if(kind==='truth'){
+        const bits=text.replace(/\s/g,'');
+        const inputs=[...container.querySelectorAll('input[data-cell]')];
+        if(!/^[01]+$/.test(bits)||bits.length!==inputs.length){
+          notify('请按行写满 '+inputs.length+' 个 0 或 1，或点「键入」逐格填写');return false;
         }
-        syncTargets();return true;
+        if(inputs.some((el,n)=>el.value&&el.value!==bits[n])&&!confirm('用识别结果替换当前真值表？'))return false;
+        inputs.forEach((el,n)=>{el.value=bits[n];(a.cells??={})[el.dataset.cell]=bits[n]});
+        return true;
       }
       let target=container.querySelector('[data-field="text"]');
-      if(['table','truth'].includes(kind)){
+      if(kind==='table'){
         target=[...container.querySelectorAll('input[data-cell]')].find(el=>!el.value);
-        if(!target||kind==='truth'&&!/^[01]$/.test(text)){alert('请核对表格空位和允许的数值。');return false}
+        if(!target){notify('表格已填满，点「键入」可修改');return false}
       }
       if(!target)return false;
       if(target.value.trim()&&target.value!==text&&!confirm('用识别结果替换本问已有的文字答案？'))return false;
       target.value=text;
-      if(target.closest('details'))target.closest('details').open=true;
       target.dispatchEvent(new Event('input',{bubbles:true}));
       return true;
     }
   });
 }
+$('write-page').onclick=()=>{
+  if(board)useKeyboard(active);
+  else{run.fullPage=true;useBoard(active);save()}
+};
 function renderFields(){
+  closeBoard();renderEntries();
+  if(run.finished)return;
+  const q=current(),fs=forms[q.id];
+  const resume=fs.some((_,i)=>hasWriting(value(q,i)));
+  const fresh=(maths||subject==='cs')&&fs.some(f=>!['choice','table','truth','checks','ticks'].includes(f.kind))
+    &&!fs.some((_,i)=>hasAnswer(value(q,i)));
+  if(run.fullPage??(resume||fresh))useBoard();
+}
+function renderEntries(){
   const q=current();
   $('fields').innerHTML=forms[q.id].map((_,i)=>'<section class="part" data-index="'+i+'">'+part(q,i)+'</section>').join('');
   Array.from($('fields').children).forEach(bindPads);
@@ -617,13 +698,9 @@ $('fields').addEventListener('focusin',e=>{
 });
 function confirmEntry(container,a){
   if(!a.hand?.answer?.length)return;
-  const host=container.querySelector('.pad-host');
-  if(host?.confirmHand)host.confirmHand();
-  else{
-    a.hand.confirmed=Boolean(a.choice||a.text?.trim()||Object.values(a.cells||{}).some(Boolean));
-    const reminder=container.querySelector('.hand-reminder');
-    if(reminder)reminder.textContent=a.hand.confirmed?'已保留手写稿':'手写答案待确认';
-  }
+  a.hand.confirmed=Boolean(a.choice||a.text?.trim()||Object.values(a.cells||{}).some(Boolean));
+  const reminder=container.querySelector('.hand-reminder');
+  if(reminder)reminder.textContent=a.hand.confirmed?'已保留手写稿':'手写答案待确认';
 }
 $('fields').addEventListener('input',e=>{
   const t=e.target,container=t.closest('[data-index]');
@@ -676,9 +753,7 @@ $('fields').addEventListener('click',e=>{
   if(run.finished)return;
   active=i;
   if(t.hasAttribute('data-writing')){
-    const a=edit(current(),i);a.writing=!showPad(a);
-    refreshPart(i);
-    if(a.writing)$('fields').scrollTop+=container.getBoundingClientRect().top-$('fields').getBoundingClientRect().top;
+    run.fullPage=true;useBoard(i);save();
     return;
   }
   if(t.dataset.choice){
@@ -715,6 +790,8 @@ function goPart(index,i){
   const part=$('fields').children[i];
   if(!part)return;
   active=i;
+  if(!run.finished&&run.fullPage&&!board)useBoard(i);
+  if(board){board.jump(i);return}
   if(run.finished)openScheme(keys[current().id]?.[i]?.page);
   const fields=$('fields');
   fields.scrollTop+=part.getBoundingClientRect().top-fields.getBoundingClientRect().top;
@@ -846,7 +923,9 @@ function removeRecord(id){
 $('popup').addEventListener('cancel',e=>{if(paused)e.preventDefault()});
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&run&&!document.querySelector('dialog[open]')){
-    e.preventDefault();requestExit(destination());
+    e.preventDefault();
+    if(board&&$('whole-pad').classList.contains('enlarged'))$('whole-pad').querySelector('[data-pad="zoom"]').click();
+    else requestExit(destination());
   }
 });
 document.addEventListener('click',e=>{
@@ -857,9 +936,7 @@ document.addEventListener('click',e=>{
     for(const row of $('modal').querySelectorAll('[data-tags]'))row.hidden=!row.dataset.tags.split(' ').includes(t.dataset.filter);
   }else if(t.dataset.handcheck&&!run.finished){
     const [index,i]=t.dataset.handcheck.split('-').map(Number);
-    edit(qs()[index],i).writing=true;
-    edit(qs()[index],i).hand.side='answer';
-    if(index===run.at)refreshPart(i);
+    run.fullPage=true;
     goPart(index,i);
   }else if(t.dataset.missing!==undefined){
     const index=+t.dataset.missing;
