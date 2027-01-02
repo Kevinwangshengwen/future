@@ -1,0 +1,298 @@
+/* A single working surface. Only the paper, responses and open dialogs scroll. */
+@media screen {
+html:has(#desk:not([hidden])){overflow:hidden;scrollbar-gutter:auto;overscroll-behavior:none}
+html body:has(>#desk:not([hidden])){
+  position:fixed;inset:var(--desk-top,0) 0 auto;height:var(--desk-height,100dvh);min-height:0;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  --pad:clamp(14px,2vw,28px);--rail:24px;--bottom:env(safe-area-inset-bottom);
+  background:var(--pp-paper);font-variant-numeric:tabular-nums
+}
+html body #desk:not([hidden]){
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:var(--paper-size,46%) var(--rail) minmax(0,1fr);
+  gap:0;padding:0;background:var(--pp-paper);min-width:0;
+  --pad-y:14px;--space-y:7px;--editor-height:96px;--leading:1.55
+}
+html body #desk[data-axis=columns]:not([hidden]){
+  grid-template-columns:var(--paper-size,52%) var(--rail) minmax(0,1fr);grid-template-rows:minmax(0,1fr)
+}
+html body #desk[data-gap=tight]:not([hidden]){--pad-y:7px;--space-y:2px;--editor-height:66px;--leading:1.4}
+html body #desk[data-gap=loose]:not([hidden]){--pad-y:23px;--space-y:13px;--editor-height:131px;--leading:1.8}
+html body #desk:not([hidden]) :is(#paper,#response){
+  border:none;box-shadow:none;border-radius:0;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)
+}
+html body #desk #divider{
+  position:relative;display:grid;place-items:center;cursor:row-resize;touch-action:none;user-select:none;
+  -webkit-user-select:none;-webkit-touch-callout:none;outline-offset:-3px;background:var(--pp-soft);
+  border-block:1px solid var(--pp-line);border-inline:0
+}
+#divider::before{content:"";width:52px;height:4px;border-radius:5px;background:var(--pp-dim);opacity:.62}
+html body #desk[data-axis=columns] #divider{cursor:col-resize;border-block:0;border-inline:1px solid var(--pp-line)}
+#desk[data-axis=columns] #divider::before{width:4px;height:52px}
+#desk.resizing{user-select:none;-webkit-user-select:none}
+#desk.resizing #divider::before,#divider:focus-visible::before{background:var(--pp-blue);opacity:1}
+#desk.resizing #paper-scroll{overflow-anchor:none}
+#paper-scroll,#fields{min-height:0;min-width:0;scroll-padding-block:10px}
+#desk #paper-scroll{padding:0 var(--pad) 14px}
+#desk[data-axis=rows] :is(#paper-scroll,#fields){padding-inline:max(var(--pad),calc((100% - 890px)/2))}
+#desk #paper-meta{padding:10px 0 11px;gap:6px}
+#desk #paper-meta>div{min-width:0;gap:9px}
+#desk #paper-meta>div span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#desk #paper-meta b{font-size:17px;font-weight:650}
+#desk #fields{padding-block-end:16px}
+#desk[data-axis=rows] #fields{padding-inline:max(0px,calc((100% - 890px)/2 - var(--pad)))}
+#desk .part{padding:var(--pad-y) var(--pad)}
+#desk .part:last-of-type{border:0}
+#desk .part-heading{gap:8px;margin-bottom:var(--space-y)}
+#desk .part-heading h2{font-size:16px}
+#desk .part-heading .erase{color:var(--pp-muted);font-weight:450;font-size:13px;min-height:38px;padding-inline:6px}
+#desk .ink-note{font-size:13px;color:var(--pp-blue)}
+#desk .ink-note:empty{display:none}
+#desk #fields .format{
+  min-height:38px;border:0;background-color:transparent;color:var(--pp-blue);
+  background-position:right 2px center;background-size:10px auto;font-size:15px;padding:4px 18px 4px 4px
+}
+#desk :is(textarea,.result-line input){font-size:16px;line-height:var(--leading);border-radius:8px;padding:10px 12px}
+#desk textarea{min-height:min(var(--editor-height),var(--editor-max,50vh));max-height:var(--editor-max,50vh)}
+#desk textarea[rows="2"]{min-height:min(calc(var(--editor-height)*.66),var(--editor-max,50vh))}
+#desk textarea.code{min-height:min(205px,var(--editor-max,50vh))}
+#desk #fields .options button,#desk #fields .options label{border-radius:8px;font-size:16px}
+#desk #fields .options button:disabled{opacity:1}
+#desk .tools,#desk #paper .tools{
+  min-height:44px;gap:4px;padding:0 var(--pad);border-bottom:1px solid var(--pp-line);flex-wrap:nowrap
+}
+#desk #response .tools{padding-right:calc(var(--pad) - 6px)}
+#desk .tools :is(#flag,#layout){border:0;background:transparent;min-height:40px;padding:4px 6px;gap:4px;font-size:14px;font-weight:500;color:var(--pp-blue)}
+#desk #title{font-size:16px;white-space:nowrap}
+#desk #title span{margin-left:5px;font-size:13px}
+#desk #paper .tools .square{width:38px;min-height:40px}
+#desk #paper .tools #source{font-size:14px;padding:9px 2px;white-space:nowrap;color:var(--pp-blue);font-weight:550}
+#source::after{content:"↗";margin-left:3px;font-size:13px;vertical-align:1px}
+body:not(.reviewing) #desk #source-tabs{display:none}
+html body #desk #paper .tools :is(#source-tabs,.zoom){background:none;border:0;padding:0;gap:0;overflow:visible}
+html body #desk #paper .tools :is(#source-tabs,.zoom) button{
+  background:transparent;color:var(--pp-muted);border-radius:0;box-shadow:none;min-height:42px;padding:0 6px;min-width:36px;font-size:14px;font-weight:500
+}
+html body #desk #paper .tools #source-tabs button{padding:0 0;margin-right:14px}
+html body #desk #paper .tools #source-tabs button[aria-pressed=true]{box-shadow:inset 0 -2px var(--pp-blue);color:var(--pp-blue)}
+html body #desk #paper .tools .zoom button{color:var(--pp-ink);font-size:20px}
+html body #desk #paper .tools .zoom #scale{font-size:14px;padding:0;width:46px}
+#desk #paper .zoom{margin-right:-7px}
+#desk #paper .zoom::before{content:"";height:16px;border-left:1px solid var(--pp-line);margin:0 4px}
+
+body:has(>#desk:not([hidden])) .desk-head,
+body:has(>#desk:not([hidden])) footer#nav{min-height:50px;padding:4px var(--pad);gap:12px;border-color:var(--pp-line)}
+body:has(>#desk:not([hidden])) footer#nav{padding-bottom:calc(4px + var(--bottom))}
+body:has(>#desk:not([hidden])) .desk-head #back,
+body:has(>#desk:not([hidden])) .desk-head #timer,
+body:has(>#desk:not([hidden])) footer#nav #overview{
+  border:0;background:none;border-radius:0;font-size:15px;min-height:42px;padding:0;font-weight:520
+}
+#back span+span{display:none}
+#back:has(span)::before,#nav .move button::before,.report-row::after{
+  content:"";display:inline-block;width:7px;height:7px;border-left:1.7px solid currentColor;
+  border-top:1.7px solid currentColor;flex:none
+}
+#back:has(span)::before,#nav .move #prev::before{transform:rotate(-45deg)}
+#back:has(span){gap:6px}
+#nav .move #next::before,.report-row::after{order:1;transform:rotate(135deg)}
+
+#nav .move button::before{width:6px;height:6px}
+#save{font-size:12px;color:var(--pp-muted);white-space:nowrap}
+#save.warn{font-size:13px;color:var(--danger)!important;white-space:normal}
+#sum{font-size:15px;font-weight:590;white-space:nowrap}
+#sum:not([hidden])~#timer{display:none}
+.desk-head #pause-icon svg{width:14px}
+body:has(>#desk:not([hidden])) .desk-head #submit,
+body:has(>#desk:not([hidden])) footer#nav .move button,
+body:has(>#desk:not([hidden])) #popup #modal footer button{
+  min-width:0;min-height:42px;font-size:15px;line-height:1.3;border-radius:9px;padding:7px 16px
+}
+body:has(>#desk:not([hidden])) footer#nav .move #prev{background:none;border:0;padding-inline:8px}
+body:has(>#desk:not([hidden])) footer#nav #overview{gap:8px;white-space:pre;font-size:14px}
+#overview::before{content:"";width:5px;height:5px;margin:-7px 7px 0 0;background:currentColor;box-shadow:7px 0,0 7px,7px 7px;border-radius:1px}
+#nav .move{margin-left:auto;gap:12px}
+#nav #rail .index{border-radius:7px}
+#nav #rail{padding:3px}
+#notice{bottom:calc(64px + var(--bottom));pointer-events:none}
+#desk .part-heading .grade{font-size:14px;font-weight:570;white-space:nowrap}
+#desk .grade.positive{color:var(--good)}
+#desk .grade.pending{color:var(--flag)}
+#desk .grade.loss{color:var(--danger)}
+#desk .mark-menu{
+  position:relative;min-height:40px;display:inline-flex;align-items:center;gap:8px;cursor:pointer;color:var(--pp-blue);
+  font-size:14px;font-weight:520;padding:4px 4px 4px 10px
+}
+.mark-menu::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
+.mark-menu:has(:focus-visible){outline:2px solid var(--pp-blue);border-radius:5px}
+.mark-menu select{position:absolute;inset:0;width:100%;height:100%;cursor:pointer;opacity:0;font-size:16px}
+#desk .answer-copy,#desk .final-answer{color:var(--pp-ink);white-space:pre-wrap;overflow-wrap:anywhere;line-height:var(--leading);font-size:16px}
+#desk .answer-copy.code{font-family:ui-monospace,monospace;tab-size:4}
+#desk .answer-copy.empty{color:var(--pp-muted);font-size:14px}
+#desk #fields .feedback{background:none;border-radius:0;color:var(--pp-muted);padding:0;margin:var(--space-y) 0 0;font-size:14px}
+#desk .feedback p{font-size:14px;line-height:1.55}
+#desk .feedback details{margin:4px 0 0}
+#desk .feedback summary,#desk .feedback .plain{padding:7px 0;min-height:36px;font-size:14px}
+#desk .feedback li{color:var(--pp-ink);font-size:14px;margin-top:6px}
+#desk .feedback li span{font-size:13px}
+#desk .feedback ul{margin:4px 0}
+#settings,#popup{color:var(--pp-ink);background:var(--pp-paper);border-radius:16px;max-height:calc(var(--desk-height,100dvh) - 32px);max-width:calc(100vw - 28px);overflow:auto}
+#settings{width:min(384px,92vw);padding:0 20px 10px}
+#settings header,#settings .pref-row{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:60px}
+#settings header{border-bottom:1px solid var(--pp-line)}
+#settings button{min-height:40px;font-size:15px;font-weight:500;padding-inline:10px;color:var(--pp-ink);background:none;border:0}
+#settings button.plain{padding-inline:0;color:var(--pp-blue)}
+#settings .pref-row{font-size:15px;white-space:nowrap}
+#settings .pref-row:has(+input){min-height:48px}
+#settings .pref-row>div{display:flex;background:var(--pp-soft);border-radius:10px;padding:3px}
+#settings button[aria-pressed=true]{background:var(--pp-paper);box-shadow:0 1px 4px #0002}
+#settings #ratio{width:100%;display:block;min-height:32px;margin:0 0 8px;accent-color:var(--pp-blue)}
+#settings .paper-display{font-size:16px;border:none;background:var(--pp-soft);padding-inline:10px;color:var(--pp-ink);min-height:40px}
+#settings .compact-heading:not(:has(select)){display:none}
+#settings #reset-layout{border-top:1px solid var(--pp-line);width:100%;border-radius:0;margin-top:8px;padding-top:10px}
+}
+@media screen {
+  #popup[open]:has(.modal-body){overflow:hidden}
+  #popup #modal:has(.modal-body){max-height:inherit;display:flex;flex-direction:column}
+  #popup #modal :is(header,footer){flex:none;position:static;padding:8px 20px;gap:10px}
+  #popup #modal .modal-body{overflow:auto;overscroll-behavior:contain;padding:6px 20px 16px}
+  #popup #modal .summary-top{padding:8px 0 10px;margin:0;background:none;border-radius:0;animation:none}
+  #popup .summary-top>strong{font-size:25px;font-weight:640;line-height:1.3;color:var(--pp-ink);margin:5px 0 8px}
+  #popup .summary-top :is(span,p),#popup .explain{font-size:14px;line-height:1.55}
+  #popup .summary-top .review-note{margin-top:6px;color:var(--flag)}
+  #popup #modal .report-filters{
+    display:flex;gap:14px;flex-wrap:nowrap;overflow:auto;margin-top:8px;scrollbar-width:none;
+    border-bottom:1px solid var(--pp-line)
+  }
+  #popup #modal .report-filters button{background:none;border:0;border-radius:0;font-size:14px;color:var(--pp-muted);padding:0;min-height:42px;flex:none}
+  #popup #modal .report-filters button[aria-pressed=true]{color:var(--pp-ink);font-weight:620;box-shadow:inset 0 -2px var(--pp-blue)}
+  #popup .summary-list{padding:0}
+  #popup .report-row{gap:12px;min-height:53px;padding:11px 3px}
+  #popup .report-row b{background:none;font-size:15px;display:block;min-width:46px;width:auto;height:auto;color:var(--pp-ink);font-weight:620}
+  #popup .report-row span{color:var(--pp-muted);font-size:14px;font-weight:450}
+  #popup .report-row svg{width:15px;margin-left:6px}
+  #popup .report-row strong{font-weight:540}
+  .report-row::after{width:6px;height:6px;border-width:1.5px 0 0 1.5px;color:var(--pp-dim)}
+  #popup .review-exit{margin:13px 0 0}
+  #popup #modal .review-exit button{background:none;border:0;padding:0;font-size:14px;font-weight:480}
+  #popup .retry-actions{gap:8px}
+  #popup .retry-actions button{background:var(--pp-soft);border:0;border-radius:7px;min-height:40px;color:var(--pp-blue);font-size:14px}
+  #popup #modal .local-note{font-size:13px}
+  #popup #modal footer button{flex:1}
+  #popup #modal #popup-title{font-size:17px;font-weight:620}
+}
+@media screen and (max-width:860px) {
+  body:has(>#desk:not([hidden])) .desk-head .identity,body:has(>#desk:not([hidden])) .desk-head .home{display:none}
+  body:has(>#desk:not([hidden])) .desk-head{gap:10px}
+  #back span:first-child{display:none}
+  #back span+span{display:inline}
+  #save{margin-right:auto}
+  #back:has(span){padding-left:3px!important}
+  #desk #paper-meta,#desk .guide{font-size:13px}
+  #desk #paper .tools{padding-inline:12px;gap:2px}
+  #desk #response .tools{gap:2px}
+  #desk .tools :is(#flag,#layout){gap:3px;padding-inline:5px}
+  #desk .tools :is(#flag,#layout) svg{width:17px}
+  body:has(>#desk:not([hidden])) .desk-head #submit{padding-inline:14px}
+}
+@media screen and (max-width:620px) {
+  body:has(>#desk:not([hidden])) .desk-head{min-height:48px}
+  body:has(>#desk:not([hidden])) footer#nav{gap:6px;min-height:54px}
+  #nav .move{gap:7px}
+  #nav #rail{display:none}
+  #popup[open]:has(.summary-top){
+    position:fixed;inset:auto env(safe-area-inset-right) 0 env(safe-area-inset-left);width:auto;max-width:none;margin:0;
+    max-height:calc(var(--desk-height,100dvh) - env(safe-area-inset-top) - 16px);border-radius:18px 18px 0 0
+  }
+  #popup #modal :is(header,footer),#popup #modal .modal-body{padding-inline:16px}
+  #popup #modal footer{padding-bottom:calc(9px + var(--bottom))}
+  #popup #modal .report-filters{gap:12px}
+  body:has(>#desk:not([hidden])) #popup #modal footer button{padding-inline:8px}
+  #desk #fields .format{font-size:16px}
+}
+@media screen and (max-width:360px),screen and (min-width:630px) and (max-width:960px){
+  html body:has(>#desk:not([hidden])){--pad:10px}
+  #desk #paper .tools{padding-inline:9px}
+  html body #desk #paper .tools #source-tabs button{margin-right:8px}
+  #desk #paper .zoom::before{display:none}
+  #desk .tools :is(#flag,#layout){padding-inline:4px}
+  #desk #title span{font-size:12px;margin-left:2px}
+  #desk #title{font-size:15px}
+  #settings button{padding-inline:7px;font-size:14px}
+  #settings{padding-inline:14px}
+  #popup #modal .report-filters{gap:10px}
+  #popup #modal .report-filters button{font-size:13px}
+}
+@media screen and (max-width:360px){
+  body:has(>#desk:not([hidden])) .desk-head{gap:6px}
+  body:has(>#desk:not([hidden])) footer#nav .move button{padding-inline:9px;font-size:14px}
+  #save.warn{max-width:85px;font-size:12px}
+}
+@media screen {
+  html body.short-view:has(>#desk:not([hidden])){--rail:20px}
+  body.short-view:has(>#desk:not([hidden])) :is(.desk-head,footer#nav){min-height:40px;padding-block:0}
+  body.short-view:has(>#desk:not([hidden])) footer#nav{padding-bottom:var(--bottom)}
+  body.short-view:has(>#desk:not([hidden])) :is(.desk-head,footer#nav) :is(#timer,#back,#overview,#submit,.move button){min-height:38px;font-size:14px}
+  body.short-view #desk .tools,body.short-view #desk #paper .tools{min-height:38px}
+  body.short-view #desk #paper-meta{padding:6px 0}
+  body.short-view #desk .part{padding-block:7px}
+  body.short-view #desk .part-heading{margin-bottom:2px}
+  body.short-view #desk #fields{padding-bottom:9px}
+  body.short-view #nav #rail{display:none}
+  body.short-view #popup #modal :is(header,footer){padding-block:4px}
+  body.short-view #popup #modal footer{padding-bottom:calc(4px + var(--bottom))}
+  body.typing #desk[data-axis=rows] .tools{min-height:36px}
+  body.typing #desk[data-axis=rows] #paper .tools{display:none}
+  body.typing #desk[data-axis=rows] #paper .tools:has(#pen[aria-pressed=true]){display:flex}
+  body.typing #desk[data-axis=rows] #paper-meta{display:none}
+}
+/* The study theme sets pill buttons globally. Keep desk actions aligned with the form. */
+@media screen and (forced-colors:none) {
+  html body:has(>#desk:not([hidden])) :is(.desk-head #submit,footer#nav #next,dialog#popup #modal footer button.primary){
+    border-radius:9px!important;box-shadow:none!important
+  }
+  html body:has(>#desk:not([hidden])) .desk-head #submit{
+    background:transparent!important;color:var(--pp-blue)!important;padding-inline:10px;
+    margin-right:-6px;font-weight:630;min-width:46px
+  }
+  html body:has(>#desk:not([hidden])) :is(footer#nav #next,dialog#popup #modal footer button.primary){
+    background:var(--pp-blue)!important;color:var(--pp-paper)!important
+  }
+  html body:has(>#desk:not([hidden])) footer#nav .move #prev{background:none}
+  html body #desk #paper .tools #source-tabs button[aria-pressed=true]{
+    background:transparent!important;box-shadow:inset 0 -2px var(--pp-blue)!important
+  }
+  html body #desk #fields textarea:focus,html body #desk #fields .result-line input:focus{
+    outline:none;border-color:var(--pp-blue);box-shadow:0 0 0 1px var(--pp-blue)
+  }
+}
+@media screen {
+  #desk :is(#paper,#response){container-type:inline-size}
+  #desk #sheets figure:has(img){background:white}
+  #desk #fields .part-heading h2{overflow-wrap:anywhere}
+  html body #desk #paper .tools .zoom button:is(#minus,#plus){font-size:19px}
+  #desk .tools #source-tabs button,#desk #paper .tools #source{min-height:40px}
+  #desk #response .tools{overflow-x:auto;scrollbar-width:none}
+  #desk #response .tools button{flex:none}
+  #desk #paper .tools{overflow-x:auto;scrollbar-width:none}
+  #desk #paper .tools>*:not(.space){flex:none}
+  @container (max-width:364px){
+    html body #desk #paper .tools{padding-inline:9px;gap:2px}
+    html body #desk #paper .tools #source-tabs button{margin-right:10px}
+    #desk #paper .zoom::before{display:none}
+    html body #desk #response .tools{padding:0 6px 0 10px;gap:1px}
+    #desk #response #flag span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+    #desk #response #flag{min-width:38px}
+    #desk #title span{font-size:12px}
+    #desk #fields .part{padding-inline:12px}
+  }
+}
+@media screen {
+  html body.keyboard:has(>#desk:not([hidden])){--bottom:0px}
+  html body.tiny:has(>#desk:not([hidden])) #response .tools{display:none}
+  html body.tiny:has(>#desk:not([hidden])) #response{grid-template-rows:minmax(0,1fr)}
+  html body.typing:has(>#desk:not([hidden])) #paper:not(:has(#pen[aria-pressed=true])){grid-template-rows:minmax(0,1fr)}
+  html body.typing:has(>#desk:not([hidden])) #desk[data-axis=columns] #paper{grid-template-rows:auto minmax(0,1fr)}
+  #desk #fields .part[tabindex]:focus{outline:0;box-shadow:inset 3px 0 var(--pp-blue)}
+  #desk #fields [data-ink]{min-height:38px;font-size:15px;padding:0}
+}
