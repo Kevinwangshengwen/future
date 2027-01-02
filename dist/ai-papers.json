@@ -2,6 +2,8 @@
   "units": ["P1","P2","P3","P4","M1","S1"],
   "variants": {"base":"主卷 / International","A":"中国区 / A","R":"R 卷 / Regional R"},
   "format": "Each key is a paper ID. Values are maximum marks in Q1 to Qn order, not earned marks. Each paper totals 75.",
+  "directory": "https://wk2026.cn/ai-papers.html",
+  "paperText": "https://wk2026.cn/ai-papers/{id}.txt",
   "papers": {
     "M1-2019-1-base": [6,13,7,9,10,14,16],
     "M1-2019-6-base": [5,6,13,8,6,9,12,16],

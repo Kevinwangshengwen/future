@@ -621,12 +621,14 @@ function checkOwner(){
     throw Error('账号已更改，请重新打开录入链接。');
   if(id)account.assertOwner(id);
 }
-function prefill(data,submit,close){
+function prefill(data,submit,close,receipt){
+  receipt.verify();
   checkOwner();
   if(!sourceMap.has(data.paper))throw Error('这套试卷暂时不可用，请核对卷别。');
   close();
   openEditor(data.paper);
-  quickEdit=true;
+  quickEdit=receipt;
+  $('module').disabled=$('paper').disabled=true;
   $('editor-title').textContent=account.user?'核对成绩 · '+account.user.nickname:'核对成绩 · 仅存本机';
   $('date').value=data.date;
   $('duration').value=data.solve??'';
@@ -648,14 +650,15 @@ async function startQuickEntry(hash){
   if($('editor').open||$('recovery').open)return;
   $('ai-open').disabled=true;
   try{
-    const {createQuickEntry}=await import('./ai-score.js?v=1');
+    const {createQuickEntry}=await import('./ai-score.js?v=2');
     checkOwner();
-    quickEntry??=createQuickEntry({account,read,catalog,edit:prefill,ready:readyForEntry,today:()=>dateString(new Date())});
+    quickEntry??=createQuickEntry({account,read,catalog,orderedKeys,edit:prefill,ready:readyForEntry,today:()=>dateString(new Date())});
     if(!$('editor').open&&!$('recovery').open&&!$('ai-score').open){
-      quickEntry.open(hash);
+      const selected=params.get('paper');
+      quickEntry.open(hash,Object.hasOwn(catalog,selected)?selected:null,[...chosenUnits][0]);
       if(location.hash===hash)history.replaceState(history.state,'',location.pathname+location.search);
     }
-  }catch(e){notify('无法打开 AI 快捷录入，请刷新后重试。'+e.message);}
+  }catch(e){notify('无法打开试卷复盘，请刷新后重试。'+e.message);}
   finally{$('ai-open').disabled=false;}
 }
 function openEditor(key, attempt) {
@@ -732,6 +735,8 @@ function save(draft) {
     const current=read();
     if(quickEdit){
       checkOwner();
+      quickEdit.verify();
+      if(quickEdit.paper!==entry.paper)throw Error('试卷已变化，请重新打开复盘。');
       if(!readyForEntry())throw Error('请等云端记录同步完成后再保存。');
       const same=current.filter(a=>a.paper===entry.paper && a.date===entry.date);
       if(same.length){
@@ -743,7 +748,9 @@ function save(draft) {
       }
     }
     if (editing && current.find(r=>r.id===editing.id)?.updated!==editing.updated) throw Error('该记录已在另一页面更新，请重新打开后编辑。');
-    write([...current.filter(a=>a.id!==entry.id),entry]);
+    const persist=()=>write([...current.filter(a=>a.id!==entry.id),entry]);
+    if(quickEdit){checkOwner();quickEdit.commit(persist)}
+    else persist();
     syncNative(entry).catch(()=>notify('成绩已保存在本机，题库账号标记暂未确认同步。'));
     dirty=false;
     $('editor').close();
@@ -1112,7 +1119,7 @@ async function init(){
   if(location.hash==='#history')$('history').scrollIntoView({block:'start'});
   $('ai-open').disabled=false;
   $('ai-open').onclick=()=>startQuickEntry('#ai');
-  const quickLink=()=>/^#ai(?:=|$|-return-)/.test(location.hash);
+  const quickLink=()=>/^#ai(?:=|$|-return-|-template$|-paste$)/.test(location.hash);
   window.addEventListener('hashchange',()=>{if(quickLink())startQuickEntry(location.hash);});
   if(quickLink())startQuickEntry(location.hash);
   else if(Object.hasOwn(catalog,key)){

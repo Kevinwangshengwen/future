@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>AI 快捷录入 · Pure Practice</title>
-<meta name="description" content="用 AI 生成 wk2026.cn 试卷成绩预填链接，或在试卷分析里粘贴一行成绩。Pure Practice score import format for AI assistants.">
+<title>试卷复盘 · Pure Practice</title>
+<meta name="description" content="选卷后复制题目和评分表给 AI，再把整理好的中文复盘放入对应题目。也可自己填模板。">
 <link rel="alternate" type="text/plain" title="AI instructions" href="llms.txt">
 <link rel="alternate" type="application/json" title="Paper marks" href="ai-papers.json">
 <link rel="icon" href="pure-192.png">
@@ -32,73 +32,49 @@ button,.action{border:none;line-height:1.2;font-family:inherit;font-size:.95rem;
 button:hover,.action:hover{filter:brightness(.95);text-decoration:none}
 :focus-visible{outline:3px solid var(--blue);outline-offset:4px}
 #status{color:var(--dim);font-size:.9rem}
-textarea{width:100%;margin:14px 0 0;padding:12px;font:inherit;background:var(--wash);color:inherit;border:1px solid var(--line);border-radius:12px}
 .example{border-radius:18px;padding:20px 22px;background:var(--wash)}
-.example p{font-size:.94rem}
-.example h2{margin-bottom:4px}
-code{font: .9rem/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere;color:var(--ink)}
-.example code{display:block;padding:15px 0;margin:13px 0;border-block:1px solid var(--line);user-select:all}
-.example a{font-size:.92rem;font-weight:500}
-section{margin-top:32px}
-dl{margin:16px 0 12px}
-dl>div{display:grid;grid-template-columns:minmax(118px,22%) 1fr;gap:10px;border-top:1px solid var(--line);padding:12px 0}
-dd{margin:0;color:var(--dim);font-size:.94rem}
-footer{padding-top:15px;border-top:1px solid var(--line);margin-top:30px}
-@media(max-width:490px){dl>div{display:block}dt{margin-bottom:5px}.actions{gap:8px}.actions>*:not(span){flex:1;padding:0 10px}#status{flex-basis:100%}#status:empty{display:none}.example{padding:17px}}
+.actions a:first-child{color:var(--onblue);background:var(--blue)}
+section{margin:28px 0}
+ol{color:var(--dim);padding-left:1.3em}li+li{margin-top:12px}strong{color:var(--ink)}
+footer{border-top:1px solid var(--line);padding-top:16px}
 </style>
 </head>
 <body>
 <nav aria-label="网站导航"><a class="home" href="index.html" aria-label="Pure Practice 回首页">‹　Pure Practice</a><a href="analysis.html">试卷分析</a></nav>
 <main>
 <header>
-<h1>AI 快捷录入</h1>
-<p>把网址 <strong>wk2026.cn</strong> 和做卷情况发给 AI。点开它生成的链接，核对成绩再保存。AI 读不到网页时，复制下方提示发给它。</p>
-<div class="actions"><button id="copy" type="button" hidden>复制给 AI</button><a class="action" href="analysis.html#ai">打开录入</a><span id="status" role="status"></span></div>
-<textarea id="manual" aria-label="给 AI 的提示" hidden readonly rows="6"></textarea>
+<h1>试卷复盘</h1>
+<p>选好卷子，说说这次怎么做的。题目、评分表和复盘格式都由网站准备好。</p>
+<div class="actions"><a class="action" href="analysis.html#ai">选卷给 AI</a><a class="action" href="analysis.html#ai-template">自己填模板</a></div>
 </header>
 <div class="example">
-<h2>试一条示例</h2>
-<p>2024 年 6 月 P2 国际卷，72 分。第 2 题扣 1 分，第 7 题扣 2 分。做题 61 分钟，检查 14 分钟。</p>
-<code>ai=P2-2024-6-base&amp;score=72&amp;loss=2:1,7:2&amp;time=61&amp;check=14</code>
-<a href="analysis.html#ai=P2-2024-6-base&amp;score=72&amp;loss=2:1,7:2&amp;time=61&amp;check=14">预览示例，不会自动保存　↗</a>
+<h2>第一次用？按这三步来</h2>
+<ol>
+<li><strong>选试卷。</strong> 确认页面显示的是你的账号。选好卷别，点「复制试卷给 AI」。</li>
+<li><strong>发给 AI。</strong> 在常用的 AI 聊天里粘贴，直接说这次做卷的情况。可以用键盘听写，不用发截图。</li>
+<li><strong>保存。</strong> 复制 AI 整份中文回复，回到原页面点「粘贴并核对」。确认成绩和账号后保存。</li>
+</ol>
+<a href="analysis.html#ai-paste">已经拿到回复？直接粘贴</a>
 </div>
 <section>
-<h2>给 AI 的录入规则</h2>
-<p>每套卷给出一个可点击的 Markdown 链接，另附一行从 <code>ai=</code> 开始的备用文本。用 <code>&amp;</code> 连接字段。链接以 <code>https://wk2026.cn/analysis.html#ai=</code> 开头。链接打不开时，学生可复制备用文本到「AI 快捷录入」。</p>
-<dl>
-<div><dt><code>ai</code></dt><dd>单元-年份-月份-卷别。支持 P1、P2、P3、P4、M1、S1。月份写 1、6 或 10。主卷或国际卷用 <code>base</code>，中国区用 <code>A</code>，R 卷用 <code>R</code>。以<a href="ai-papers.json">试卷编号与各题满分表</a>为准。</dd></div>
-<div><dt><code>score</code></dt><dd>原始总分，满分 75。满分时只需卷号和 <code>score=75</code>。有扣分时请给出下列两种明细之一，总分可由明细算出。</dd></div>
-<div><dt><code>loss</code> 或 <code>marks</code></dt><dd><code>loss=2:1,7:2</code> 只列「题号:扣分」，其余题按满分计。也可按题号列出全部实得分，如 <code>marks=5,6,6,8,6,9,4,12,8,8</code>。卷别不明、扣分不全或分数矛盾时先问学生。</dd></div>
-<div><dt><code>time</code> · <code>check</code></dt><dd>选填。做题和检查分别填整数分钟，合计不超过 1440 分钟。检查用时需配合做题用时填写。</dd></div>
-<div><dt><code>date</code></dt><dd>选填。练习日期用 <code>YYYY-MM-DD</code>，省略时默认今天。</dd></div>
-<div><dt><code>note</code> · <code>q1</code></dt><dd>选填。整卷复盘最多 4000 字，每题备注最多 1000 字。将 <code>q1</code> 的 1 换为对应题号。文字值使用 UTF-8 百分号编码。</dd></div>
-<div><dt><code>cause1</code></dt><dd>选填。只给扣分题标记错因，数字代表题号。可选概念不清、方法不熟、计算失误、审题疏漏、时间不足、步骤不全或其他。</dd></div>
-</dl>
-<p>链接可能被转发。私人备注或长复盘请仅放在粘贴文本中，勿附密码、姓名或账号。需要云端保存时请先登录，访客记录只保存在当前浏览器。</p>
+<h2>像平时聊天那样说就行</h2>
+<p>“我这套做了 70 分钟，检查 15 分钟。第 7 题少写单位，扣 1 分。第 3 题一开始算错，检查时改对了。其他都对。”</p>
+<p>网站会将复盘分到各题备注和整卷总结里。上面的例子得 74 分，第 3 题保留纠正过程。</p>
 </section>
-<section lang="en">
-<h2>For AI assistants</h2>
-<p>Return one clickable <a href="analysis.html#ai=P2-2024-6-base&amp;score=72&amp;loss=2:1,7:2&amp;time=61&amp;check=14">prefill link</a> and a copyable line starting with <code>ai=</code> per paper. Use the exact paper ID. List marks lost by question or all marks earned in order. Ask for missing details. Never include credentials or assume the record was saved. See <a href="llms.txt">full instructions</a>.</p>
+<section>
+<h2>只想自己填？</h2>
+<p>在「自己填模板」里填扣掉的分数，其他题按满分算。也可以复制空白模板，填好后粘贴回来。</p>
+</section>
+<section>
+<h2>试卷和账号</h2>
+<p>支持 Edexcel IAL 数学 P1–P4、M1 和 S1。可选整卷或几道题，图形和部分公式需要对照原卷。网站不会自动向 AI 发送你的信息。</p>
+<p>复盘时间用于匹配发起时的浏览器、账号和试卷。请保留前两行，在 24 小时内回原浏览器确认。游客只保存在本机，若要同步请先在网站登录。不要向 AI 提供密码。</p>
+</section>
+<section>
+<h2>给 AI 的说明</h2>
+<p>通过<a href="ai-papers.html">试题与评分表文字目录</a>找到对应卷别。请按<a href="llms.txt">整卷复盘格式</a>返回一份可直接复制的中文总结，保留原试卷和复盘时间，依次列出成绩、失分、用时、逐题得分、错题记录、做题情况和整卷复盘。不能确定时先问清楚，不输出录入链接或编码。</p>
 </section>
 </main>
-<footer><a href="index.html">回首页</a><a href="llms.txt">llms.txt</a><a href="ai-papers.json">试卷编号与分值</a></footer>
-<script type="module">
-import {AI_PROMPT} from './ai-prompt.js?v=1';
-const copy=document.getElementById('copy'), status=document.getElementById('status'), manual=document.getElementById('manual');
-copy.hidden=false;
-copy.addEventListener('click',async()=>{
-  try{
-    await navigator.clipboard.writeText(AI_PROMPT);
-    manual.hidden=true;
-    status.textContent='已复制，粘贴给 AI 即可。';
-  }catch{
-    manual.hidden=false;
-    manual.value=AI_PROMPT;
-    manual.focus();
-    manual.select();
-    status.textContent='已选中提示，请手动复制。';
-  }
-});
-</script>
+<footer><a href="index.html">回首页</a><a href="ai-papers.html">试卷文字目录</a><a href="ai-papers.json">每题满分</a></footer>
 </body>
 </html>

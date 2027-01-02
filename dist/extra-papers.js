@@ -592,7 +592,12 @@ function archiveActions(entry, unit, subject, description) {
   pdf(entry.printPdf, '试卷');
   pdf(entry.downloadMs || entry.ms,'评分标准');
   pdf(entry.worked,'第三方解答');
-  if (unit && !entry.worked) addLink(actions, 'analysis.html?paper=' + paperKey(unit,entry), '录入成绩');
+  if (unit && !entry.worked) {
+    const link='analysis.html?paper='+paperKey(unit,entry);
+    addLink(actions,link,'录入成绩');
+    addLink(actions,link+'#ai','AI 复盘');
+    actions.style.flexWrap='wrap';
+  }
   if (Object.hasOwn(schoolSubjects,subject) && entry.qp && entry.ms) {
     const id = [entry.year, {3:'m',6:'s',10:'w'}[entry.month], entry.paper].join('-');
     addLink(actions, 'answer.html?subject=' + subject + '&paper=' + id + '&from=archive', '整卷作答');

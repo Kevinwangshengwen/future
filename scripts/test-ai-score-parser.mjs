@@ -9,9 +9,12 @@ const parse = value => parseScore(value,catalogue,today);
 const publicAsset = file => readFileSync(new URL('../dist/'+file,import.meta.url),'utf8');
 const papers = JSON.parse(publicAsset('ai-papers.json')).papers;
 assert.deepEqual(papers,Object.fromEntries(Object.entries(catalogue).map(([id,rows])=>[id,rows.map(row=>row[0])])));
+// Existing numeric bookmarks remain readable, but new guides must not instruct
+// a model to send a program string or a prefilled URL to a student.
+assert.equal(parse('https://wk2026.cn/analysis.html#ai=P2-2024-6-base&score=72&loss=2:1,7:2&time=61&check=14').score,72);
 for(const guide of [AI_PROMPT, publicAsset('llms.txt'), publicAsset('ai.html'), publicAsset('index.html')]){
-  const link = guide.replaceAll('&amp;','&').match(/(?:https:\/\/wk2026\.cn\/)?analysis\.html#(ai=[^\s"<)]+)/);
-  assert.equal(parse(link[1]).score,72);
+  assert.doesNotMatch(guide,/analysis[.]html#ai=|ai=P[1-4]-|&loss=/);
+  assert.match(guide,/复盘/);
 }
 const prefix = 'ai=P2-2026-6-A&';
 const example = prefix+'score=72&loss=1:2,5:1&time=65&check=10';

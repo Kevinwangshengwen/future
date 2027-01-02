@@ -1,7 +1,7 @@
 // Pure, local decoding. No storage, account access or navigation.
 const causes = ['概念不清','方法不熟','计算失误','审题疏漏','时间不足','步骤不全','其他'];
 const invalid = message => { throw new Error(message); };
-const formatHint = '请粘贴完整录入链接或以 ai= 开头的文字，也可使用示例中的中文格式。';
+const formatHint = '请复制完整的中文复盘，或选择「自己填模板」。';
 function integer(text, min, max, label) {
   if (!/^\d{1,4}$/.test(text) || +text < min || +text > max)
     invalid(label + '应为 ' + min + ' 至 ' + max + ' 的整数。');
@@ -25,7 +25,7 @@ function readFields(source) {
       invalid('有不支持的字段 ' + key.slice(0,24) + '，请按说明填写。');
     let value;
     try { value = decodeURIComponent(raw); }
-    catch { invalid('链接编码不完整。请重新复制，备注中的 % 请写成 %25。'); }
+    catch { invalid('旧链接不完整，请从原网站重新开始复盘。'); }
     if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value))
       invalid('内容中有无效字符，请检查后重试。');
     put(out,key,value);
@@ -74,7 +74,7 @@ export function parseScore(text,catalog,today) {
   const source = raw.replace(/^https:\/\/wk2026\.cn\/(?:analysis\.html)?#(?=ai=)/i,'').replace(/^#(?=ai=)/,'');
   const fields = source.startsWith('ai=') ? readFields(source) : shorthand(source,catalog);
   const paper = fields.ai;
-  if (!Object.hasOwn(catalog,paper)) invalid('找不到这套试卷，请核对单元、年月和卷别，如 P2-2026-6-A。');
+  if (!Object.hasOwn(catalog,paper)) invalid('找不到这套试卷，请核对单元、年月和卷别，如 P2 2026年6月中国区A卷。');
   const maxima = catalog[paper].map(row=>row[0]);
   const index = str => integer(str,1,maxima.length,'题号')-1;
   const full = maxima.reduce((a,b)=>a+b,0);
@@ -84,11 +84,11 @@ export function parseScore(text,catalog,today) {
     invalid('请使用有效的练习日期 YYYY-MM-DD，不能晚于今天。');
   const solve = fields.time ? integer(fields.time,1,1440,'做题分钟数') : null;
   const check = fields.check ? integer(fields.check,0,1439,'检查分钟数') : null;
-  if (check!==null && solve===null) invalid('请同时填写做题时间 time 和检查时间 check。');
+  if (check!==null && solve===null) invalid('请同时填写做题时间和检查时间。');
   if (solve+(check??0)>1440) invalid('合计用时不能超过 1440 分钟。');
 
   const declared = fields.score ? integer(fields.score,0,full,'总分') : null;
-  if (fields.loss && fields.marks) invalid('扣分 loss 与逐题得分 marks 只能填写一项。');
+  if (fields.loss && fields.marks) invalid('扣分与逐题得分 只能填写一项。');
   let scores = maxima.slice();
   if (fields.marks) {
     const list = fields.marks.split(',');
@@ -97,13 +97,13 @@ export function parseScore(text,catalog,today) {
   } else if (fields.loss) {
     for (const item of fields.loss.split(',')) {
       const m = /^(\d+):(\d+)$/.exec(item.trim());
-      if (!m) invalid('扣分请按 题号:扣分 填写，如 loss=1:2,4:2。');
+      if (!m) invalid('请逐题写明扣了几分，或选择「自己填模板」。');
       const i = index(m[1]);
       if (scores[i]!==maxima[i]) invalid('第 '+(i+1)+' 题重复扣分，请合并后填写。');
       scores[i] -= integer(m[2],1,maxima[i],'第 '+(i+1)+' 题扣分');
     }
   } else if (declared!==full) {
-    invalid('请补充每题扣分 loss 或全部逐题得分 marks，只有满分可以只填总分。');
+    invalid('请补充每题扣分或全部逐题得分，只有满分可以只填总分。');
   }
   const score = scores.reduce((a,b)=>a+b,0);
   if (declared!==null && score!==declared) invalid('逐题合计 '+score+' 分，与填写的 '+declared+' 分不符，请核对。');

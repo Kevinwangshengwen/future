@@ -30,7 +30,7 @@ html[data-pp-opening]:not([data-pp-moving])::before{content:"";position:fixed;z-
 <meta name="theme-color" content="#ffffff">
 <title>试卷分析 · Pure Practice</title>
 <link rel="help" href="ai.html" title="AI 快捷录入说明">
-<link rel="stylesheet" href="ai-score.css?v=1">
+<link rel="stylesheet" href="ai-score.css?v=2">
 <link rel="stylesheet" href="style.css?v=9">
 <link rel="stylesheet" href="account.css?v=5">
 <link rel="stylesheet" href="site-theme.css?v=4">
@@ -39,7 +39,7 @@ html[data-pp-opening]:not([data-pp-moving])::before{content:"";position:fixed;z-
 <link rel="preload" as="fetch" href="data/exam-analysis.json?v=3" crossorigin>
 <script defer src="practice-start.js?v=3"></script>
 <script type="module" src="ial-grades.js?v=6"></script>
-<script type="module" src="analysis.js?v=26"></script>
+<script type="module" src="analysis.js?v=27"></script>
 <style>
 #guest-info{font-size:14px;line-height:1.75;color:var(--pp-muted,#415e60)}
 </style>
@@ -84,7 +84,7 @@ html[data-pp-opening]:not([data-pp-moving])::before{content:"";position:fixed;z-
 </header>
 <main class="analysis-main">
  <div class="page-title"><div><h1>试卷分析</h1><small>Edexcel IAL · 数学</small></div>
- <div class="score-actions"><button type="button" id="ai-open" disabled>AI 快捷录入</button>
+ <div class="score-actions"><button type="button" id="ai-open" disabled>AI 复盘</button>
  <button class="primary" id="create" disabled>＋ 录入成绩</button></div></div>
  <div id="guest-info" hidden style="margin:12px 0;padding:14px;background:var(--pp-soft);border-radius:10px">
   <span id="guest-text"></span>
@@ -123,15 +123,55 @@ html[data-pp-opening]:not([data-pp-moving])::before{content:"";position:fixed;z-
  </section>
 </main>
 <dialog id="ai-score" aria-labelledby="ai-heading">
- <div class="ai-top"><h2 id="ai-heading">AI 快捷录入</h2><button type="button" id="ai-close" aria-label="关闭快捷录入">×</button></div>
+ <div class="ai-top"><h2 id="ai-heading">试卷复盘</h2><button type="button" id="ai-close" aria-label="关闭复盘">×</button></div>
  <div class="ai-body">
   <div id="ai-entry-form">
-   <p>把试卷和得分发给 AI，点它生成的链接即可核对。也可以直接在这里粘贴。</p>
-   <div class="ai-tools"><button id="ai-copy" type="button">复制给 AI</button><a href="ai.html" target="_blank" rel="noopener">格式说明 ↗</a></div>
-   <textarea id="ai-copy-fallback" hidden readonly rows="4" aria-label="给 AI 的提示词"></textarea>
-   <label for="ai-text">成绩文字或录入链接</label>
-   <textarea id="ai-text" maxlength="65536" rows="5" spellcheck="false" autocomplete="off" placeholder="例如 2024年6月国际卷P2，72分，Q2扣1分，Q7扣2分，做题61分钟，检查14分钟"></textarea>
-   <small>Edexcel IAL 数学 · P1–P4、M1、S1，每次一套卷</small>
+   <div class="ai-tabs" role="group" aria-label="复盘方式">
+    <button type="button" data-mode="coach">AI 帮我整理</button>
+    <button type="button" data-mode="manual">自己填模板</button>
+    <button type="button" data-mode="paste">粘贴回复</button>
+   </div>
+   <div class="ai-account"><span id="ai-target"></span><a id="ai-login" href="account.html">登录后再开始</a></div>
+   <div id="ai-pick">
+    <label>单元<select id="ai-unit"></select></label>
+    <label>试卷<select id="ai-key"></select></label>
+   </div>
+   <div id="ai-coach">
+    <p id="ai-tip">选好试卷，复制给你常用的 AI，再跟它说这次是怎么做的。</p>
+    <div id="ai-context" hidden>
+     <div class="ai-context-line"><span id="ai-info" role="status"></span><button type="button" id="ai-retry" hidden>重新载入</button></div>
+     <details id="ai-scope">
+      <summary id="ai-range">发整卷</summary>
+      <div id="ai-chips"></div>
+      <small>不选题号就带上整卷。AI 放不下全文时，只选想讨论的题。</small>
+     </details>
+     <small>图形和部分公式可能不完整。复制内容包含评分表，建议交卷后使用。</small>
+    </div>
+    <label for="ai-spoken">这次做得怎么样？ <small>选填，也可以发给 AI 后再说</small></label>
+    <textarea id="ai-spoken" maxlength="8000" rows="4" placeholder="我用了 70 分钟，检查 15 分钟。第 7 题漏了单位，扣 1 分。第 3 题一开始算错，后来检查改对了。其他都对。"></textarea>
+    <small>可以用键盘听写，顺序随意。复制后请粘贴到 AI 对话里，网站不会自动发送。</small>
+   </div>
+   <div id="ai-manual" hidden>
+    <p>只填扣掉的分数，其他题按满分算。改对的题只写备注。</p>
+    <div id="ai-fields" hidden>
+     <div class="ai-times">
+      <label>做题（分钟）<input type="number" id="ai-solve" inputmode="numeric" min="1" max="1440" placeholder="选填"></label>
+      <label>检查（分钟）<input type="number" id="ai-check" inputmode="numeric" min="0" max="1439" placeholder="选填"></label>
+     </div>
+     <div class="ai-flex"><label class="ai-full"><input id="ai-full" type="checkbox">整卷满分</label><button type="button" id="ai-template">复制空白模板</button></div>
+     <div id="ai-rows"></div>
+     <label for="ai-situation">做题情况</label><textarea id="ai-situation" maxlength="1500" rows="2" placeholder="哪里卡住了？检查时改对了什么？"></textarea>
+     <label for="ai-summary">整卷复盘</label><textarea id="ai-summary" maxlength="2400" rows="3" placeholder="主要失分原因是什么？下次准备怎样检查？"></textarea>
+    </div>
+   </div>
+   <div id="ai-paste" hidden>
+    <p id="ai-steps"></p>
+    <label for="ai-text">AI 回复或填好的模板</label>
+    <textarea id="ai-text" maxlength="65536" rows="8" spellcheck="false" autocomplete="off" placeholder="也可以在这里长按，粘贴整份中文复盘。"></textarea>
+    <small>请在 24 小时内回到原浏览器，用同一账号保存。</small>
+   </div>
+   <p role="status" id="ai-message"></p>
+   <textarea id="ai-copy-fallback" hidden readonly rows="5" aria-label="长按复制选中文字"></textarea>
   </div>
   <div id="ai-preview" hidden>
    <div class="ai-headline"><div><strong id="ai-paper"></strong><p id="ai-date"></p></div><div id="ai-result"></div></div>
@@ -139,13 +179,13 @@ html[data-pp-opening]:not([data-pp-moving])::before{content:"";position:fixed;z-
    <div id="ai-notes"></div>
    <p id="ai-effect">确认后会将全卷标为已做，并收藏失分题。可在「修改明细」里调整。</p>
    <p id="ai-duplicate" hidden role="status"></p>
-   <div class="ai-destination"><span id="ai-who"></span><button type="button" id="ai-login">登录后保存</button></div>
+   <div class="ai-destination"><span id="ai-who"></span></div>
    <p id="ai-sync" role="status"></p>
   </div>
   <p id="ai-error" role="alert" hidden></p>
  </div>
  <div class="ai-foot">
-   <button type="button" id="ai-back" hidden>重新粘贴</button>
+   <button type="button" id="ai-back" hidden>返回修改</button>
    <button type="button" id="ai-edit" hidden>修改明细</button>
    <button class="primary" type="button" id="ai-continue">核对成绩</button>
  </div>

@@ -10,8 +10,8 @@ try{
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#ffffff">
 <title>Pure Practice · Mathematics / Physics / Computer Science</title>
-<meta name="description" content="按学科和章节练习历年真题，下载试卷与评分标准，记录并分析考试成绩。AI 快捷录入说明见 https://wk2026.cn/ai.html ，可生成成绩预填链接。">
-<link rel="help" type="text/html" href="ai.html" title="AI 快捷录入 · Score import instructions">
+<meta name="description" content="按学科和章节练习历年真题，下载试卷与评分标准，记录并分析考试成绩。AI 复盘见 https://wk2026.cn/ai.html ，可直接读取试题及评分表文字。">
+<link rel="help" type="text/html" href="ai.html" title="AI 复盘 · Paper text and score import instructions">
 <link rel="alternate" type="text/plain" href="llms.txt" title="Instructions for AI assistants">
 <link rel="alternate" type="application/json" href="ai-papers.json" title="Edexcel IAL maths paper identifiers and marks">
 <link rel="stylesheet" href="style.css?v=9">
@@ -105,14 +105,13 @@ html[data-pp-theme=dark] #cover{color:white;background:#151518}
 html:is(.nb-directory,.nb-depart,[data-art-only]) #ai-entry,body:has(#subjects:target) #ai-entry{display:none}
 @media(max-height:420px){#ai-entry{top:2px;right:8px;font-size:13px}}
 </style>
-<nav id="ai-entry" aria-label="AI 快捷录入">
-<a href="analysis.html#ai"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5M9 15l1-4 9-9 3 3-9 9zM17 4l3 3"/></svg>AI 快捷录入</a>
-<a href="ai.html" title="AI 录入说明" aria-label="AI 录入说明"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.4 9a2.65 2.65 0 1 1 4.1 2.3c-1 .6-1.5 1-1.5 2.2M12 16.5v.1"/></svg><span>AI 助手生成成绩链接的格式与示例 · How to import exam scores at wk2026.cn</span></a>
+<nav id="ai-entry" aria-label="AI 复盘">
+<a href="analysis.html#ai"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5M9 15l1-4 9-9 3 3-9 9zM17 4l3 3"/></svg>AI 复盘</a>
+<a href="ai.html" title="AI 录入说明" aria-label="AI 录入说明"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.4 9a2.65 2.65 0 1 1 4.1 2.3c-1 .6-1.5 1-1.5 2.2M12 16.5v.1"/></svg><span>AI 助手读取真题和复盘格式 · How to import exam scores at wk2026.cn</span></a>
 </nav>
 <noscript>
 <section aria-label="AI 录入说明" style="position:fixed;z-index:1003;inset:auto 0 0;padding:18px;background:#fff;color:#182334;overflow-wrap:anywhere">
-  <p>登记 Edexcel IAL 数学成绩时，请按<a href="ai.html">AI 录入说明</a>和<a href="ai-papers.json">试卷分值表</a>生成预填链接。用户在支持 JavaScript 的浏览器里核对并保存。</p>
-  <p>示例为 2024 年 6 月 P2 国际卷，72 分，第 2 题扣 1 分、第 7 题扣 2 分。<br><code>https://wk2026.cn/analysis.html#ai=P2-2024-6-base&amp;score=72&amp;loss=2:1,7:2</code></p>
+  <p>AI 可从<a href="ai-papers.html">分卷题目和评分表</a>读取真题。登记 Edexcel IAL 数学成绩时，请按<a href="ai.html">AI 录入说明</a>和<a href="ai-papers.json">试卷分值表</a>整理一份纯中文复盘。用户本人核对保存。</p>
   <a href="llms.txt">Instructions for AI assistants</a>
 </section>
 </noscript>

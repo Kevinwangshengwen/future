@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 
 import fitz
@@ -436,6 +437,7 @@ def build(item, cache, dest, fetch):
                 if key in KEYS:
                     # Retain vector source bounds, independent of the WebP display assets.
                     record['parts'] = []
+                    record['msParts'] = answer
                     # Standardize only after classification so layout never affects topics.
                     aligned = []
                     for number_in_pdf, coords in rects:
@@ -599,6 +601,7 @@ def main():
                 (args.output/f'data/extra-practice-{key}.json').write_text(json.dumps(papers,separators=(',',':'))+'\n')
         if assets and args.output.resolve() == DIST.resolve():
             prepare_school_practice(DIST, grouped, catalog)
+            subprocess.run([sys.executable,'scripts/build-ai-papers.py'],cwd=ROOT,check=True)
             subprocess.run(['node','scripts/build-practice-packs.mjs'],cwd=ROOT,check=True)
 
 
