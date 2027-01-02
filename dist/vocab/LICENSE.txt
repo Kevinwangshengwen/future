@@ -1,3 +1,29 @@
+Pure Practice · 查词与例句
+
+在线查询只发送正在查的英文词或短语。联想会发送输入的英文前缀。
+批量录入按词查询，已有中文的行无需联网。考题图片、上下文、手写内容、
+自定义释义、收藏和复习记录不随请求发送。服务可能记录查询词和 IP 地址。
+
+英汉词典与搜索建议
+3325 英语词典 https://3325.cn/api-docs
+Wiktionary OpenSearch https://en.wiktionary.org/
+
+英文释义、词形、部分翻译和例句
+FreeDictionaryAPI.com https://freedictionaryapi.com/
+Wiktionary contributors https://en.wiktionary.org/wiki/{word}
+CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+词条按词性摘选并整理排版，源自 Wiktionary 的内容沿用该许可。
+页面中的 Wiktionary 链接指向对应词条和编辑历史。
+
+双语例句
+Tatoeba https://tatoeba.org/ · 每组例句标出原作者和句子编号
+https://tatoeba.org/en/sentences/show/{id}
+CC BY 2.0 FR https://creativecommons.org/licenses/by/2.0/fr/
+CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+补充的考试用法和阅读例句由 Pure Practice 编写。
+
+以下许可保留用于旧版本中已保存的词条。
+
 Pure Practice vocabulary data
 
 This is a filtered, normalized subset of ECDICT with additional original

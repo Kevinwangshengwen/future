@@ -55,6 +55,7 @@ export function insert(entries,src){
         if(r.result)return;
         const record={word,phonetic:e.phonetic||'',senses:e.senses.map(s=>s.trim()).filter(Boolean),
           related:e.related||[],phrases:e.phrases||[],created:now,order,
+          provider:e.provider||'',examples:e.examples?.slice(0,3)||[],american:e.american||'',
           counts:[0,0,0],last:0,streak:0,due:0,rev:0};
         if(src)record.origin={source:String(src.source||'').slice(0,150),sentence:String(src.sentence||'').slice(0,520)};
         w.add(record);done(++count);

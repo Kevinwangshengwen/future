@@ -16,9 +16,9 @@ try{
 }catch{}
 </script>
 <link rel="stylesheet" href="pp-shell.css?v=3">
-<link rel="stylesheet" href="vocab/words.css">
+<link rel="stylesheet" href="vocab/words.css?v=2">
 <script defer src="pwa.js?v=1"></script>
-<script type="module" src="vocab/words.js"></script>
+<script type="module" src="vocab/words.js?v=2"></script>
 </head>
 <body>
 <div id="page">
@@ -31,9 +31,10 @@ try{
   <h1>单词本</h1>
   <form role="search" id="search">
    <button class="icon" type="submit" aria-label="查询"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg></button>
-   <textarea id="q" rows="1" placeholder="输入单词或粘贴词表" aria-label="输入单词、短语或批量粘贴词表" spellcheck="false" autocapitalize="none" autocomplete="off" autocorrect="off" enterkeyhint="search"></textarea>
+   <textarea id="q" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="hints" aria-expanded="false" rows="1" placeholder="输入单词或粘贴词表" aria-label="输入单词、短语或批量粘贴词表" spellcheck="false" autocapitalize="none" autocomplete="off" autocorrect="off" enterkeyhint="search"></textarea>
    <button type="button" class="icon" id="clear" aria-label="清空搜索" hidden><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
   </form>
+  <div id="hints" role="listbox" aria-label="搜索建议" hidden></div>
   <div id="examples" hidden>试试<button>significant</button><button>charge</button><button>take into account</button></div>
  </section>
  <section id="results" aria-label="查询结果" hidden></section>
@@ -52,7 +53,7 @@ try{
   <button class="flat" id="more" hidden>显示更多</button>
  </section>
 </main>
-<footer id="foot" hidden>单词和复习记录保存在此设备的浏览器中　<a href="vocab/LICENSE.txt">词库来源</a></footer>
+<footer id="foot" hidden>单词和复习记录保存在此设备的浏览器中　<a href="vocab/LICENSE.txt">查词来源与隐私</a></footer>
 </div>
 <section id="study" hidden aria-label="单词速刷">
  <div class="bar"><button id="exit" class="flat">退出</button><span id="progress"></span><button class="flat" id="undo">撤销</button></div>

@@ -143,3 +143,38 @@ footer a{min-height:22px;font-size:13px;font-weight:430;text-decoration:underlin
 #editor h2{overflow-wrap:anywhere}
 #card .front>button.flat{font-size:15px;letter-spacing:0}
 #search .icon:hover{color:var(--word-accent)}
+#hints{margin-top:9px;background:var(--raised);border:1px solid var(--edge);border-radius:22px;padding:6px;box-shadow:var(--shadow);max-height:min(340px,47dvh);overflow:auto;overscroll-behavior:contain}
+.option{cursor:pointer;display:flex;align-items:center;text-align:left;gap:14px;padding:10px 15px;border-radius:15px;min-height:48px;touch-action:manipulation}
+.completion{font-size:18px;line-height:1.3;max-width:76%;overflow-wrap:anywhere;letter-spacing:-.015em}
+.completion b{font-weight:630}
+.hintGloss{color:var(--quiet);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+.arrow{color:var(--quiet);font-size:17px;margin-left:auto;line-height:1}
+.option[aria-selected=true]{background:var(--word-hover);color:var(--word-accent)}
+@media(hover:hover){.option:hover{background:var(--word-hover)}}
+.exampleArea,.examples,.sentence,.pair,.usage{letter-spacing:0;text-align:left}
+.exampleArea{color:var(--quiet);font-size:14px}
+.exampleArea:not(:empty),.usage{margin-top:24px}
+.examples h3,.usage summary{font-size:15px;line-height:1.6;font-weight:570;color:var(--quiet)}
+.usage{border-top:1px solid var(--edge);padding-top:14px}
+.usage summary{cursor:pointer;padding:4px 0}
+.pair{margin:12px 0;line-height:1.55;font-size:16px;font-weight:420;color:var(--pp-ink);overflow-wrap:anywhere}
+.examples .sentence{font-size:17px}
+.target{color:var(--word-accent);font-weight:630}
+.pair i{color:var(--quiet);margin-right:8px;font:italic 15px Georgia,serif}
+.pair .zh,.usage .sentence{color:var(--quiet);font-size:15px;margin-top:3px}
+.credit,.credit a{color:var(--quiet);font-size:12px;font-weight:420;min-height:0;line-height:1.6;letter-spacing:0;overflow-wrap:anywhere}
+.credit:not(:empty){margin-top:14px}
+.credit a{text-decoration:underline;text-underline-offset:2px}
+.pair .credit{margin-top:4px}
+.reviewSample{max-width:540px;margin:auto}
+.reviewSample .pair:not(:first-child){display:none}
+.reviewSample .pair{text-align:center}
+@media(max-width:560px){
+ .option{gap:10px;padding:10px 12px}
+ .hintGloss{font-size:13px}
+ .completion{font-size:17px}
+ .examples .sentence{font-size:16px}
+}
+.fullSenses{margin:-8px 0 14px}
+.additional summary,.fullSenses summary{font-size:14px;cursor:pointer;color:var(--word-accent);padding:5px 0;list-style-position:inside}
+.additional[open] summary,.fullSenses[open] summary{color:var(--quiet)}

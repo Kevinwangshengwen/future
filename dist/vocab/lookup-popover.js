@@ -25,6 +25,13 @@ input{flex:1;min-width:0;border-radius:10px;background:var(--sub);padding:8px 10
 main{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;max-height:164px;min-height:34px;padding:0 16px 11px;line-height:1.55;overflow-wrap:anywhere}
 p{margin:0}
 p+p{margin-top:5px}
+details{margin-top:8px;border-top:1px solid var(--line);padding-top:5px;font-size:14px}
+summary{color:var(--blue);cursor:pointer;padding:4px 0}
+.pair{margin:6px 0 12px}
+.target{color:var(--blue)}
+.zh,.credit,.credit a{color:var(--muted)}
+.credit{font-size:11px;margin-top:6px}
+.pair i{margin-right:6px;color:var(--muted)}
 em{font-style:normal;font-size:14px;color:var(--muted);margin-right:8px}
 footer{border-top:1px solid var(--line);padding:7px 9px;flex-wrap:wrap;gap:2px}
 #save,form button{margin-left:auto;background:var(--soft);color:var(--blue);font-weight:550;padding:0 12px}
@@ -141,7 +148,8 @@ export async function openLookup({anchor,box,term,touch,signal,close,onManual}) 
     if (manualMode) place();
     else close();
   },{signal});
-  let serial=0, manualMode=false;
+  let serial=0, manualMode=false,queryController;
+  signal.addEventListener('abort',()=>queryController?.abort(),{once:true});
   function status(message) {
     body.textContent=message;
     place();
@@ -156,6 +164,9 @@ export async function openLookup({anchor,box,term,touch,signal,close,onManual}) 
     status(message);
   }
   async function search(text) {
+    queryController?.abort();
+    queryController=new AbortController();
+    const lookupSignal=queryController.signal;
     const ticket=++serial;
     const current=()=>!signal.aborted && ticket===serial;
     term=text;
@@ -169,7 +180,7 @@ export async function openLookup({anchor,box,term,touch,signal,close,onManual}) 
     let entry;
     try {
       const {lookup}=await import('./dict.js');
-      entry=await lookup(text);
+      entry=await lookup(text,{signal:lookupSignal}).catch(()=>null);
       if (!current()) return;
       if (!entry?.senses?.length) entry=await translateOnDevice(text).catch(()=>null);
     } catch {
@@ -182,7 +193,8 @@ export async function openLookup({anchor,box,term,touch,signal,close,onManual}) 
     phonetic.textContent=entry.phonetic ? entry.phonetic==='设备翻译' ? entry.phonetic : '/'+entry.phonetic+'/' : '';
     body.replaceChildren();
     body.scrollTop=0;
-    for (const sense of entry.senses) {
+    const all=entry.senses,brief=all.slice(0,3).map(s=>s.split('；').slice(0,4).join('；'));
+    for (const sense of brief) {
       const line=document.createElement('p');
       const match=sense.match(/^([a-z]{1,8}\.)(?:\s*)/i);
       if (match) {
@@ -193,6 +205,39 @@ export async function openLookup({anchor,box,term,touch,signal,close,onManual}) 
       line.append(sense.slice(match?.[0].length || 0));
       body.append(line);
     }
+    if(brief.join()!==all.join()){
+      const full=document.createElement('details'),heading=document.createElement('summary');
+      heading.textContent='完整释义';full.append(heading);
+      for(const sense of all){
+        const p=document.createElement('p');p.textContent=sense;full.append(p);
+      }
+      full.ontoggle=place;body.append(full);
+    }
+    const more=document.createElement('details'),summary=document.createElement('summary');
+    const samples=document.createElement('div');
+    summary.textContent='查看例句';
+    more.append(summary,samples);
+    body.append(more);
+    const view=import('./reading-view.js');
+    view.then(({attribution})=>{
+      if(current()&&entry.provider)body.append(attribution(entry.word,entry.provider));
+      if(current())place();
+    }).catch(()=>{});
+    let loaded=false;
+    more.ontoggle=async()=>{
+      if(!current())return;
+      place();
+      summary.textContent=more.open?'收起例句':'查看例句';
+      if(!more.open||loaded)return;
+      loaded=true;
+      try{
+        const {showExamples}=await view;
+        if(!current())return;
+        showExamples(samples,entry,{compact:true,online:true,signal:lookupSignal,updated:()=>{
+          if(current()&&more.open){place();body.scrollTop=more.offsetTop-body.offsetTop}
+        }});
+      }catch{samples.textContent='暂时无法加载例句。'}
+    };
     place();
     try {
       const {has,add}=await import('./book.js');

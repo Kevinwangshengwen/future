@@ -1,4 +1,4 @@
-import {lookup} from './dict.js';
+import {lookup,examNote} from './dict.js';
 export function splitInput(raw){
   const input=raw.normalize('NFKC').replace(/[’‘]/g,"'").replace(/[‐‑]/g,'-');
   const output=[];
@@ -15,53 +15,68 @@ export function splitInput(raw){
   }
   return output;
 }
-export async function organize(raw,original,stale=()=>false){
-  const items=splitInput(raw),results=new Map(),parts=[];
-  let duplicates=0;
-  const cache=new Map();
-  async function find(word){
+// Split large lists locally. Never try every n-gram of pasted prose online.
+export async function organize(raw,original,stale=()=>false,{signal,progress}={}){
+  const items=splitInput(raw),parts=[],cache=new Map(),rows=new Map();
+  let duplicates=0,done=0;
+  const cancelled=()=>stale()||signal?.aborted;
+  function find(word){
+    if(original.has(word))return original.get(word);
     if(!cache.has(word)){
-      const request=lookup(word).catch(()=>{throw Error('词库暂时无法载入，请检查网络再重试')});
-      cache.set(word,request);
+      cache.set(word,lookup(word,{signal,batch:true}).catch(()=>({word,senses:[],unavailable:true})));
     }
     return cache.get(word);
   }
-  // Keep recognized phrases intact. For space-separated lists, match longest first.
-  async function resolve(item){
-    const {word,meaning}=item;
-    const words=word.split(' ');
-    const match=original.get(word)|| (words.length<=6 && await find(word));
-    if(match||meaning||words.length===1)return [{word,match,meaning}];
-    const found=[];
+  function splitWords(word){
+    const words=word.split(' '),terms=[];
     for(let i=0;i<words.length;){
-      if(stale())return [];
-      for(let n=Math.min(6,words.length-i);n>=1;n--){
+      let n=Math.min(6,words.length-i);
+      while(n>1){
         const term=words.slice(i,i+n).join(' ');
-        const hit=original.get(term)||await find(term);
-        if(hit||n===1){found.push({word:term,match:hit}); i+=n;break}
+        if(original.has(term)||examNote(term))break;
+        n--;
       }
-      if(i%30===0)await new Promise(r=>setTimeout(r,0));
+      terms.push(words.slice(i,i+n).join(' '));
+      i+=n;
+    }
+    return terms;
+  }
+  async function resolve({word,meaning}){
+    if(meaning)return [{word,meaning}];
+    const terms=splitWords(word);
+    if(terms.length>1&&word.split(' ').length<=4&&!terms.some(t=>t.includes(' '))){
+      const whole=await find(word);
+      if(whole?.senses?.length)return [{word,match:whole}];
+    }
+    const found=[];
+    for(const term of terms){
+      if(cancelled())break;
+      found.push({word:term,match:await find(term)});
     }
     return found;
   }
-  const order=items.map((_,i)=>i).sort((a,b)=>items[a].word<items[b].word?-1:1);
-  for(let i=0;i<order.length;i+=5){
-    if(stale())return;
-    await Promise.all(order.slice(i,i+5).map(async j=>parts[j]=await resolve(items[j])));
-    if(i%50===45)await new Promise(r=>setTimeout(r,0));
+  let index=0;
+  async function worker(){
+    while(index<items.length&&!cancelled()){
+      const j=index++;
+      parts[j]=await resolve(items[j]);
+      if(!cancelled())progress?.(++done,items.length);
+      if(j%40===39)await new Promise(r=>setTimeout(r,0));
+    }
   }
+  await Promise.all([worker(),worker(),worker()]);
+  if(cancelled())return;
   for(const {word,match,meaning} of parts.flat()){
-    const key=match?.word||word;
-    const existing=original.get(key);
+    const key=match?.word||word,existing=original.get(key);
     const entry=existing||match||{word:key,phonetic:'',related:[],phrases:[],senses:[]};
-    if(results.has(key)){
+    if(rows.has(key)){
       duplicates++;
-      if(meaning&&!existing)results.get(key).senses=[meaning];
+      if(meaning&&!existing)rows.get(key).senses=[meaning];
       continue;
     }
-    results.set(key,{...entry,senses:meaning&&!existing?[meaning]:entry.senses,input:word,existing:!!existing});
+    rows.set(key,{...entry,senses:meaning&&!existing?[meaning]:entry.senses,input:word,existing:!!existing});
   }
-  return {rows:[...results.values()],duplicates};
+  return {rows:[...rows.values()],duplicates};
 }
 export function mix(sequence){
   const array=sequence.slice();
