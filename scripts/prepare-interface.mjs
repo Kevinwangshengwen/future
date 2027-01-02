@@ -71,7 +71,12 @@ for(const page of ['past','index','extra-papers','analysis','books','physics-ban
     // Ship the public UI in the HTML, independent of cached JS or account APIs.
     const ui=homeUI(get('ui-release-r15.js')).replace('export default async function activate','async function activate');
     const main=get('home-start.js').replace(/^import .*;$/gm,'');
-    const sourceText=[get('pp-shell.js'),get('pp-home.js'),ui,main].join('\n;\n');
+    // Keep the clock in the same offline cache revision as the picker. The
+    // closure isolates helper names; the controls mount only on first use.
+    const clockSource=['pp-clock-model.js','pp-clock.js'].map(path=>get(path)
+      .replace(/^import .*;$/gm,'').replace(/^export /gm,'')).join('\n;\n');
+    const clock='const installPracticeClock=(()=>{\n'+clockSource+'\nreturn installPracticeClock;})();';
+    const sourceText=[get('pp-shell.js'),get('pp-home.js'),ui,clock,main].join('\n;\n');
     assert(!/<\/script/i.test(sourceText));
     const marker='<script type="module" src="home-start.js?v=1"></script>';
     assert(html.includes(marker));

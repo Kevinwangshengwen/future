@@ -1,3 +1,4 @@
+import {installPracticeClock} from './pp-clock.js?v=1';
 import './pp-shell.js?v=4';
 import './pp-home.js?v=5';
 import activate from './ui-release-r15.js?v=5';
@@ -39,5 +40,6 @@ async function boot(){
   window.ppAttachDiamond?.();
   document.getElementById('launch')?.remove();
   window.dispatchEvent(new Event('resize'));
+  installPracticeClock(landing.querySelector('#nb-subjects'),life.signal,id);
 }
 boot().catch(()=>console.warn('Using built-in home links'));
