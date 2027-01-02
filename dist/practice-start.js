@@ -2,7 +2,7 @@
 (()=>{
   const pending=new Map();
   const pack=async key=>{
-    const response=await fetch('data/start-'+key+'.json.gz?v=5',{priority:'high'});
+    const response=await fetch('data/start-'+key+'.json.gz?v=6',{priority:'high'});
     if(!response.ok)throw Error('Missing catalogue');
     const bytes=await response.arrayBuffer();
     if(new Uint8Array(bytes)[0]!==31)return JSON.parse(new TextDecoder().decode(bytes));
@@ -15,7 +15,7 @@
   function warm(url,preload=window.practicePack){
     const path=url.pathname.split('/').pop(),p=url.searchParams;
     let key;
-    if(path==='answer.html')key=p.get('subject')==='physics'?'physics':'cs';
+    if(path==='answer.html')key=p.get('subject')||'cs';
     else if(path==='past.html'){
       let previous;
       try{previous=JSON.parse(sessionStorage.getItem('pure-past-filters-v1'))?.stage;}catch{}
@@ -48,7 +48,7 @@
       seen.add(a.href);
 
       warm(url,key=>{
-        if(!pending.has(key))fetch('data/start-'+key+'.json.gz?v=5',{priority:'low'}).catch(()=>{});
+        if(!pending.has(key))fetch('data/start-'+key+'.json.gz?v=6',{priority:'low'}).catch(()=>{});
       });
       if(url.pathname===location.pathname)return;
       const hint=document.createElement('link');

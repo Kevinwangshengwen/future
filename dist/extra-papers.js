@@ -382,6 +382,7 @@ function questionCard({entry, content, id}, key) {
     answer.append(crops);
     addLink(answer, (entry.downloadMs || entry.ms) + '#page=' + content.aPage, '查看完整评分标准', true);
   };
+  addLink(footer,'answer.html?subject='+key+'&q='+encodeURIComponent(id)+(record==='saved'?'&from=saved':''),'在线作答').className='write-answer';
   footer.append(toggle);
   addLink(footer, edition(entry,content.qPage).href, '查看完整版题目', true).className = 'text-button';
   card.append(head, images, footer, answer);
@@ -592,6 +593,10 @@ function archiveActions(entry, unit, subject, description) {
     const id = [entry.year, {3:'m',6:'s',10:'w'}[entry.month], entry.paper].join('-');
     addLink(actions, 'answer.html?subject=' + subject + '&paper=' + id + '&from=archive', '整卷作答');
   }
+  if (!Object.hasOwn(schoolSubjects,subject) && !entry.worked && entry.qp && entry.ms && entry.printPdf) {
+    const key=unit||subject;
+    addLink(actions,'answer.html?subject='+key+'&paper='+encodeURIComponent(paperKey(key,entry))+'&from=archive','整卷作答');
+  }
   if (entry.printPdf) {
       const open = actions.firstElementChild;
       open.className = 'pa-open';
@@ -743,6 +748,11 @@ async function load() {
   }
   configureNavigation(subject, requestedUnit);
   const key = requestedUnit || subject;
+  if(!school){
+    const online=$('extra-answer-nav');
+    online.href='answer.html?subject='+key+(archive?'&mode=paper&from=archive':mode==='saved'?'&from=saved':'');
+    online.hidden=false;
+  }
   const builtInArchive = originals.includes(requestedUnit);
   const json = async path => {
     const response = await fetch(path);

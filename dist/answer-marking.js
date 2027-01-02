@@ -1,6 +1,19 @@
+import {checkScalar} from './answer-maths.js?v=1';
 // Browser-only practice estimates. Never execute a pupil's code or expressions.
+export function hasWriting(a={}) {
+  return Boolean(a.hand?.answer?.length || a.hand?.work?.some(page=>page.length));
+}
+export function needsConfirmation(a={}) {
+  return Boolean(a.hand?.answer?.length && !a.hand.confirmed);
+}
+export function missingRows(form,a) {
+  if((a.kind||form.kind)!==form.kind||!(form.kind==='truth'||form.fixed))return false;
+  const rows=form.given?.length||form.rows;
+  return Array.from({length:rows},(_,i)=>i).some(i=>
+    !Object.entries(a.cells||{}).some(([k,v])=>k.startsWith(i+'-')&&String(v||'').trim()));
+}
 export function hasAnswer(a = {}) {
-  return Boolean(a.choice || a.text?.trim() || a.work?.trim() || a.ink?.length ||
+  return Boolean(hasWriting(a) || a.choice || a.text?.trim() || a.work?.trim() || a.ink?.length ||
     Object.values(a.cells || {}).some(v => typeof v === 'string' ? v.trim() : v));
 }
 
@@ -48,10 +61,16 @@ export function gradePart(form, key={}, answer={}) {
   const result=(score,reason,review=false,meta={})=>({max,score,reason,review,...meta});
   if (max===0) return result(0,'本题取消计分');
   if (!hasAnswer(answer)) return result(0,'未作答',max===null);
+  if (needsConfirmation(answer))return result(null,'手写答案尚未确认，保留原稿供复核。',true);
+  if (hasWriting(answer) && !hasAnswer({...answer,hand:null}))
+    return result(null,'已保留手写过程，请对照评分表核分。',true);
+  if (hasWriting(answer) && missingRows(form,answer))
+    return result(null,'表格没有填完，请连同手写稿一起核对。',true);
   if (max===null || key.manual) return result(null,'请按原评分表核分',true);
   const kind=answer.kind || form.kind;
   const cells=answer.cells || {};
   if (answer.ink?.length || kind==='draw') return result(null,'请对照原图、标注与过程核分',true);
+  if(key.math)return checkScalar(answer.text,key.math,max);
   if (key.choice && /^[A-D]$/.test(key.choice)) {
     const mine=answer.choice || (answer.text||'').trim().toUpperCase();
     if (/^[A-D]$/.test(mine)) return result(mine===key.choice?max:0,'正确选项 '+key.choice);

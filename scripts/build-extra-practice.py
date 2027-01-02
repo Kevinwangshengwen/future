@@ -412,6 +412,27 @@ def build(item, cache, dest, fetch):
                                                   scheme_text='\n'.join(ms[p-1].get_text('text', clip=fitz.Rect(c)*ms[p-1].derotation_matrix)
                                                                          for p,c in answer) if key in ('addmaths', *NEW_MATH_SUBJECTS) else '')
                 record={'n':number,'topics':topics,'scopeComplete':complete,'qPage':rects[0][0],'aPage':answer[0][0] if answer else 1}
+                # Only accept bracketed end-of-line marks in structured papers.
+                # Drop ambiguous totals and leave their marks for manual review.
+                if not is_mcq and key in (*CAMBRIDGE_MATH_LAYOUTS, 'biology', 'chemistry', 'economics'):
+                    printed = [int(m) for m in re.findall(r'\[\s*(\d{1,2})\s*\][ \t]*$', qtext, re.M)]
+                    if printed and all(0 < n <= 30 for n in printed) and sum(printed) <= 60:
+                        record['marks'] = sum(printed)
+                if key in (*KEYS, 'edexcel-further'):
+                    points = [int(m) for m in re.findall(r'^\s*\((\d{1,2})\)\s*$', qtext, re.M)]
+                    total = re.findall(r'Total for [Qq]uestion\s+\d+\s+is\s+(\d+)\s+marks?', qtext, re.I)
+                    if len(total) == 1 and 0 < int(total[0]) <= 50:
+                        record['marks'] = int(total[0])
+                    if key in KEYS:
+                        entry_marks = MARKS.get(stem, [])
+                        if 0 < number <= len(entry_marks):
+                            record['marks'] = entry_marks[number-1][0]
+                    sections = re.split(r'^\s*\(([a-h])\)(?=\s|$)', qtext, flags=re.M)
+                    letters = sections[1::2]
+                    if len(letters)>1 and ''.join(letters)=='abcdefgh'[:len(letters)]:
+                        split = [sum(map(int, re.findall(r'^\s*\((\d{1,2})\)\s*$', section, re.M))) for section in sections[2::2]]
+                        if min(split)>0 and sum(split)==sum(points)==record.get('marks'):
+                            record['partMarks'] = [dict(label='('+letter+')', marks=m) for letter,m in zip(letters,split)]
                 if key in KEYS:
                     # Retain vector source bounds, independent of the WebP display assets.
                     record['parts'] = []

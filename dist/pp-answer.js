@@ -40,7 +40,7 @@
   }, true);
 
   // Leave native document scrolling, links, zoom, drawing and text selection intact.
-  const excluded = 'button, input, textarea, select, label, summary, details, table, .grid-scroll, [contenteditable], a:not(.exam-image-link)';
+  const excluded = '.inkpad,button, input, textarea, select, label, summary, details, table, .grid-scroll, [contenteditable], a:not(.exam-image-link)';
   const editing = 'input, textarea, select, [contenteditable]';
   const passive = {capture: true, passive: true};
   let drag = null;

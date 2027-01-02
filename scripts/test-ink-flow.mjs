@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
+import {recognize} from '../dist/ink-recognizer.js';
+import {encode,unpack} from '../dist/answer-ink.js';
+import {mathKeys} from '../dist/maths-keys.js';
+import {printedParts,compareScalar,structure} from '../dist/answer-maths.js';
+import {hasAnswer,needsConfirmation,gradePart,evaluate,total,missingRows} from '../dist/answer-marking.js';
+import {subjects,loadCatalog} from '../dist/answer-catalog.js';
+const form={kind:'number',marks:1},key={math:{value:'1'}};
+const sample=[[100,20],[100,164]],path=encode(sample);
+const a=JSON.parse(JSON.stringify({hand:{answer:[path],work:[[],[path]]}}));
+assert.deepEqual(unpack(path),sample);
+assert.equal(hasAnswer(a),true);
+assert.equal(hasAnswer({hand:{answer:[],work:[[]]}}),false);
+assert.equal(needsConfirmation(a),true);
+assert.equal(gradePart(form,key,a).score,null);
+a.text=recognize(a.hand.answer.map(unpack)).text;
+assert.equal(gradePart(form,key,a).score,null);
+a.hand.confirmed=true;
+assert.equal(needsConfirmation(a),false);
+assert.equal(gradePart(form,key,a).score,1);
+assert.equal(gradePart({...form,marks:3},key,a).score,null);
+assert.equal(gradePart({...form,marks:3},key,a).comparison,'match');
+assert.equal(gradePart(form,key,{...a,text:'2'}).score,0);
+assert.equal(gradePart(form,key,{...a,ink:[{}]}).review,true);
+a.hand.confirmed=false;
+assert.equal(gradePart(form,key,a).score,null);
+assert.equal(evaluate(form,key,a,1).manual,true);
+assert.equal(total([gradePart(form,key,a)]).pending,1);
+const choice={kind:'choice',marks:1},letters={choice:'C'};
+const c={choice:'C',hand:{answer:[path],confirmed:true,work:[]}};
+assert.equal(gradePart(choice,letters,c).score,1);
+assert.equal(gradePart(choice,letters,{...c,choice:'A'}).score,0);
+const truth={kind:'truth',given:[[0],[1]],marks:1};
+const half={cells:{'0-0':'0'},hand:{work:[[path]]}};
+assert.equal(missingRows(truth,half),true);
+assert.equal(gradePart(truth,{cells:['0','1'],thresholds:[2]},half).score,null);
+assert.equal(compareScalar('−3/4',{value:'-0.75'}),'match');
+assert.equal(compareScalar('0.750',{value:'3/4',fraction:true}),'fraction');
+assert.equal(compareScalar('6/8',{value:'3/4',fraction:true}),'fraction');
+assert.equal(compareScalar('1/0',{value:'1'}),'unknown');
+assert.equal(compareScalar('8.2',{value:'8.20',dp:2}),'precision');
+assert.equal(compareScalar('8.20 m',{value:'8.20',unit:'m',sf:3}),'match');
+assert.equal(compareScalar('8.20 cm',{value:'8.20',unit:'m'}),'unknown');
+assert.equal(compareScalar('x=1',{value:'1',variable:'n'}),'unknown');
+assert.equal(compareScalar('1+1',{value:'2'}),'unknown');
+assert.equal(printedParts('(a) Read\n(2)\n(b) Test\n(3)',6),null);
+for(const parts of Object.values(mathKeys))for(const k of parts)if(k.value!=null)
+  assert.equal(compareScalar(k.value,k),'match',JSON.stringify(k));
+
+const load=name=>readFileSync(new URL('../dist/data/'+name,import.meta.url));
+const compiled=process.argv.includes('--catalogue');
+globalThis.window=compiled?{practicePack:async subject=>JSON.parse(gunzipSync(load('start-'+subject+'.json.gz')))}:{};
+globalThis.fetch=async url=>({ok:/\/(past-bank|past-layout|exam-analysis)\.json$/.test(url),json:async()=>JSON.parse(load(url.slice(5)))});
+let covered=0;
+for(const id of compiled?Object.keys(subjects):['P1','P2','P3']){
+  const data=await loadCatalog(id);
+  structure(data,mathKeys);
+  const {bank,forms,keys}=data;
+  assert.ok(bank.questions.length,id);
+  const papers=new Map(bank.papers.map(p=>[p.id,p]));
+  assert.equal(new Set(bank.questions.map(q=>q.id)).size,bank.questions.length);
+  for(const q of bank.questions){
+    assert.ok(papers.get(q.paper)?.qp && papers.get(q.paper)?.ms && q.pages.length,q.id);
+    const fields=forms[q.id];
+    assert.equal(fields.length,keys[q.id].length);
+    if(q.marks!==null)assert.equal(fields.reduce((n,f)=>n+f.marks,0),q.marks,q.id);
+    covered+=fields.filter(f=>f.checkable).length;
+  }
+  console.log(id,bank.questions.length,'questions mapped to',papers.size,'papers');
+}
+assert.equal(covered,Object.values(mathKeys).flat().filter(p=>p.value!=null).length);
+console.log('PASS saved ink, stale suggestions, mixed answers, method marks, all numeric keys and form mappings.');
