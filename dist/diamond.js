@@ -14,7 +14,7 @@
  if(!ctx)return false;
  const field=make('div','nb-lines'),motion=make('button','nb-wave-toggle');
  canvas.setAttribute('role','img');
- canvas.setAttribute('aria-label','钻石银曲线，轻触或移动鼠标牵动光带，松开后会自然回弹');
+ canvas.setAttribute('aria-label','钻石银曲线，鼠标掠过时光带轻轻起伏，也可以触摸或按住拖动');
  motion.type='button';
  const reduce=matchMedia('(prefers-reduced-motion: reduce)');
  function listen(node,name,fn,opts={}){node?.addEventListener(name,fn,{...opts,signal})}
@@ -65,11 +65,8 @@ function figure(t){
  const p=.33*t+.45*sin(t*.47)+.21*lean, q=-.39*t+.56*cos(.27*t)-.23*rise;
  const r=.49*t+.51*sin(.38*t),s=.51*sin(.43*t+.7)+.34*cos(t*.18)+.10*lean;
  const o=.37*t+.64*sin(t*.22-.3);
- // A small change of viewing angle also responds to sweeps through empty space.
- const yaw=.00086*(wake?(portrait?wake.dy:wake.dx):0);
- const elevation=.00116*(wake?(portrait?wake.dx:wake.dy):0);
  const a1=cos(p),a2=sin(p),b1=cos(q),b2=sin(q),c1=cos(r),c2=sin(r);
- const d1=cos(s+yaw),d2=sin(s+yaw),e1=cos(o+elevation),e2=sin(o+elevation);
+ const d1=cos(s),d2=sin(s),e1=cos(o),e2=sin(o);
  const tilt=.53*sin(.28*t+.43)+.29*cos(.51*t-.45)+.17*lean;
  const cs=cos(tilt),sn=sin(tilt);
  const orbit=.62+.38*cos(.38*t+1.14);
@@ -149,59 +146,74 @@ function findPoint(x,y){
  }
  return {id,j,f:progress,at:(j+progress-.5)/station,x:hitX/w,y:hitY/h};
 }
-// Mouse motion refracts the projected surface. Read only the newest pointer
-// position per frame. A damped spring carries the wake through direction changes.
-let ripple=null,wake=null,spark=36;
+// Hover leaves a small wake on the passing filaments. Entry, stationary
+// pointers and the gap across a button contribute no impulse.
+let ripple=null,wake=null;
 function sweep(e){
- const x=e.clientX,y=e.clientY;
- if(!wake){
+ if(!wake)wake={inside:false,quiet:0};
+ const m=wake;
+ if(!m.inside){
    const box=canvas.getBoundingClientRect();
-   wake={left:box.left,top:box.top,px:x,py:y,x,y,cx:x,cy:y,
-     dx:0,dy:0,vx:0,vy:0,life:0,entry:1,quiet:0};
+   m.left=box.left;m.top=box.top;
+   m.px=e.clientX-m.left;m.py=e.clientY-m.top;
+   m.inside=true;m.shine=0;
  }
- wake.x=x;wake.y=y;
+ m.x=e.clientX-m.left;m.y=e.clientY-m.top;
 }
-function stepWake(dt){
+function leaveSweep(){
+ if(wake)wake.inside=false;
+}
+function refract(dt){
  const m=wake;
- if(!m)return;
- const x=m.x-m.px,y=m.y-m.py,speed=Math.hypot(x,y)/dt;
- m.px=m.x;m.py=m.y;
- m.quiet=speed>1?0:m.quiet+dt;
- if(m.quiet>1){wake=null;pressure=0;return}
- const reach=limit(.062*min(w,h),26,62);
- const gain=reach*Math.tanh(speed/730)/max(.01,speed*dt);
- const n=Math.ceil(dt*120),s=dt/n;
- for(let k=0;k<n;k++){
-   m.vx+=s*(425*(x*gain-m.dx)-21*m.vx);
-   m.vy+=s*(425*(y*gain-m.dy)-21*m.vy);
-   m.dx+=s*m.vx;m.dy+=s*m.vy;
+ // Filter event bursts before limiting speed. Use the middle of the
+ // traversed segment so quick sweeps still affect the crossed strands.
+ const follow=m.inside?1-exp(-dt*28):0;
+ const dx=(m.x-m.px)*follow,dy=(m.y-m.py)*follow;
+ const cx=m.px+.5*dx,cy=m.py+.5*dy;
+ m.px+=dx;m.py+=dy;
+ const dist=Math.hypot(dx,dy);
+ m.quiet=dist>.01?0:m.quiet+dt;
+ if(m.quiet>1){wake=null;return}
+ if(!m.field){
+   if(!dist)return;
+   const channel=()=>new Float32Array(bands.length*(count+1));
+   m.field={x:channel(),y:channel(),vx:channel(),vy:channel(),weight:row()};
  }
- m.cx+=(m.x-m.cx)*(1-exp(-dt*18));m.cy+=(m.y-m.cy)*(1-exp(-dt*18));
- m.entry*=exp(-dt*6);
- m.life+=(max(m.entry,.28*Math.tanh(speed/90),min(1,Math.hypot(m.dx,m.dy)/reach)) - m.life)*(1-exp(-dt*19));
-}
-function refract(){
- const m=wake;
- if(!m)return;
- const radius=limit(.31*min(w,h),124,296),cx=m.cx-m.left,cy=m.cy-m.top;
- let best=0,rank=0,near=focus,strand=spark;
+ const size=min(w,h),radius=limit(.38*size,140,390);
+ const reach=limit(.021*size,7,18);
+ const speed=dist?Math.tanh(dist/(dt*570)):0;
+ const gain=dist?reach*speed/dist:0;
+ const ux=dx*gain,uy=dy*gain;
+ m.shine+=(speed-m.shine)*(1-exp(-dt*12));
+ // A damped wave runs both ways along each strand. Couple neighbours
+ // by their position on the ribbon so crossing folds can pass freely.
+ // Substeps keep the wave speed stable even after a dropped frame.
+ const steps=max(1,Math.ceil(dt*120)),s=dt/steps;
+ const tension=(.39*station)**2,restore=100,damping=13.5;
+ const {x,y,vx,vy,weight}=m.field;
  for(let k=0;k<bands.length;k++){
-   const b=bands[k],X=b.x,Y=b.y;
-   // Each sheet is dragged by a different amount and twists around the cursor.
-   const spin=(.24-.49*b.rim+.14*b.b)*m.life;
+   const {x:X,y:Y}=bands[k],base=k*(count+1);
    for(let i=1;i<station;i++){
-     const x=X[i]-cx,y=Y[i]-cy,d2=(x*x+y*y)/(radius*radius);
-     if(d2>=1)continue;
-     const weight=(1-d2)**2*fade[i];
-     const pull=limit(.91+.26*b.a+.34*depth[i]-.27*b.rim,.48,1.23);
-     X[i]+=weight*(m.dx*pull-y*spin-x*m.life*.18);
-     Y[i]+=weight*(m.dy*pull+x*spin-y*m.life*.18);
-     // Keep light on the same fold until the other one is clearly nearer.
-     const score=weight*(abs(i/station-focus)<.052&&abs(k-spark)<10?1.12:1);
-     if(score>rank){rank=score;best=weight;near=i/station;strand=k}
+     const falloff=max(0,1-((X[i]-cx)**2+(Y[i]-cy)**2)/(radius*radius));
+     weight[i]=falloff*falloff*falloff*fade[i];
+   }
+   for(let n=0;n<steps;n++){
+     for(let i=1;i<station;i++){
+       const j=base+i;
+       const bendX=x[j-1]+x[j+1]-2*x[j],bendY=y[j-1]+y[j+1]-2*y[j];
+       vx[j]+=s*(tension*bendX+restore*(ux*weight[i]-x[j])-damping*vx[j]);
+       vy[j]+=s*(tension*bendY+restore*(uy*weight[i]-y[j])-damping*vy[j]);
+     }
+     for(let i=1;i<station;i++){
+       const j=base+i;
+       x[j]+=s*vx[j];y[j]+=s*vy[j];
+     }
+   }
+   for(let i=1;i<station;i++){
+     const j=base+i;
+     X[i]+=x[j];Y[i]+=y[j];
    }
  }
- focus=near;spark=strand;pressure=best*m.life;
 }
 // Touch acts on the part of the moving surface currently under the fingertip.
 // Keep inertia on the strands themselves so crossing another fold cannot snap
@@ -213,7 +225,7 @@ function beginFinger(e){
  if(!mesh)mesh=bands.map(()=>({dx:row(),dy:row(),vx:row(),vy:row()}));
  finger={left:box.left,top:box.top,x,y,px:x,py:y,age:0,tail:0,held:true,
    fresh:true,shine:0,speed:0};
- wake=ripple=null;pressure=0;
+ leaveSweep();ripple=null;pressure=0;
 }
 function trackFinger(e){
  const p=finger;
@@ -335,12 +347,12 @@ function localHit(e){
  if(Math.hypot(hit.x*w-x,hit.y*h-y)>(e.pointerType==='mouse'?44:34))return null;
  return hit;
 }
-function startRipple(hit,x,y){
+function startRipple(hit,x,y,mouse){
  const b=bands[hit.id],j=hit.j;
  const tx=b.x[j+1]-b.x[j-1],ty=b.y[j+1]-b.y[j-1];
  const l=max(.001,Math.hypot(tx,ty));
  return {hit,x,y,dx:0,dy:0,ox:0,oy:0,vx:0,vy:0,nx:-ty/l,ny:tx/l,
-    held:true,age:0,tail:0,shine:0};
+    held:true,age:0,tail:0,shine:0,mouse};
 }
 function moveTouch(e){
  if(!ripple||e.pointerId!==touchID)return;
@@ -353,23 +365,24 @@ function finishTouch(e){
  ripple.tail=0;
  touchID=null;
 }
-const dragReach=()=>min(79,min(w,h)*.105);
+const dragReach=r=>r.mouse?min(38,min(w,h)*.055):min(79,min(w,h)*.105);
 function stepRipple(dt){
  const r=ripple;
  if(!r)return;
  r.age+=dt;
  if(!r.held)r.tail+=dt;
- if(r.tail>.72){cancelTouch();return}
- const reach=dragReach();
+ if(r.tail>.72){ripple=null;pressure=0;return}
+ const reach=dragReach(r);
  const d=Math.hypot(r.dx,r.dy);
  const gain=reach*Math.tanh(.92*d/reach)/max(1,d);
  const target=r.held?1:exp(-26*r.tail);
- const tap=.28*reach*sin(min(PI,22*r.age))*exp(-5*r.age-d/25);
+ const tap=(r.mouse ? .12 : .28)*reach*sin(min(PI,22*r.age))*exp(-5*r.age-d/25);
  const tx=r.dx*gain*target+tap*r.nx,ty=r.dy*gain*target+tap*r.ny;
  const n=Math.ceil(dt*150),s=dt/n;
+ const stiffness=r.mouse?324:620,damping=r.mouse?36:25;
  for(let k=0;k<n;k++){
-   r.vx+=(620*(tx-r.ox)-25*r.vx)*s;
-   r.vy+=(620*(ty-r.oy)-25*r.vy)*s;
+   r.vx+=(stiffness*(tx-r.ox)-damping*r.vx)*s;
+   r.vy+=(stiffness*(ty-r.oy)-damping*r.vy)*s;
    r.ox+=s*r.vx;r.oy+=s*r.vy;
  }
  r.shine+=((r.held?.83:.59*exp(-7*r.tail))-r.shine)*(1-exp(-dt*19));
@@ -380,7 +393,7 @@ function disturb(){
  const {id,j,f,at}=r.hit,b=bands[id];
  const x=interp(b.x,j,f),y=interp(b.y,j,f);
  const radius=limit(min(w,h)*.35,106,285);
- const reach=dragReach();
+ const reach=dragReach(r);
  const separation=Math.hypot(x-r.hit.x*w,y-r.hit.y*h);
  const tail=1-smooth((r.tail-.39)/.30);
  const gate=tail*(1-smooth((separation-radius*.35)/(radius*1.27)));
@@ -416,11 +429,11 @@ listen(canvas,'pointerdown',e=>{
    try{canvas.setPointerCapture?.(touchID)}catch{}
    return;
  }
+ leaveSweep();
  const hit=localHit(e);
  if(!hit)return;
- wake=null;
  touchID=e.pointerId;
- ripple=startRipple(hit,e.clientX,e.clientY);
+ ripple=startRipple(hit,e.clientX,e.clientY,e.pointerType==='mouse');
  try{canvas.setPointerCapture?.(touchID)}catch{}
 },{passive:true});
 listen(canvas,'pointermove',e=>{
@@ -431,8 +444,6 @@ listen(canvas,'pointermove',e=>{
    return;
  }
  if(e.pointerType!=='mouse'||e.buttons||e.isPrimary===false)return;
- if(ripple&&ripple.tail<.16)return;
- ripple=null;
  sweep(e);
 },{passive:true});
 listen(canvas,'pointerup',e=>{
@@ -443,8 +454,8 @@ for(const type of ['pointercancel','lostpointercapture'])listen(canvas,type,e=>{
  if(e.pointerId!==touchID)return;
  if(finger?.held)liftFinger(true);else cancelTouch();
 },{passive:true});
-// Pointer leave supplies no more samples, so the spring settles on its own.
-listen(window,'blur',cancelTouch);
+listen(canvas,'pointerleave',leaveSweep);
+listen(window,'blur',()=>{if(touchID!==null)cancelTouch();else leaveSweep()});
 // The opt-in is deliberately page-local. A sensor sample updates only the
 // target of the spring; no event handler paints or synchronously measures.
 let lean=0,rise=0,leanV=0,riseV=0,goal=0,lift=0,foam=0;
@@ -607,7 +618,17 @@ function drawRibbon(t){
  facet(24,41,glass,.5);facet(29,32,bright,dark?.24:.78);
  facet(37,47,glass,.24);facet(44,46,bright,dark?.25:.82);
  const count=quality===2?16:quality===1?24:34;
- const glint=dark?'#c3d3e9':'#91a6bf';
+ // Reuse the silver strokes for a soft highlight across all nearby folds.
+ // This avoids picking a new brightest strand each time two folds cross.
+ let glint=dark?'#c3d3e9':'#91a6bf';
+ if(wake?.shine>.01){
+   const {px,py,shine}=wake;
+   const light=ctx.createRadialGradient(px,py,0,px,py,limit(.28*min(w,h),100,250));
+   const rgb=dark?[195,211,233]:[145,166,191];
+   light.addColorStop(0,'rgb('+rgb.map(c=>round(c+(255-c)*shine)).join(',')+')');
+   light.addColorStop(1,glint);
+   glint=light;
+ }
  for(let j=0;j<count;j++){
    const band=bands[round(j*51/(count-1))];
    const edge=j===0||j===count-1;
@@ -665,7 +686,7 @@ function spec(band,phase,size,strength,sub){
  ctx.restore();
 }
 function highlights(){
- if(pressure>.03)spec(ripple?.hit.id??spark,focus,.057,pressure*.92,true);
+ if(ripple&&pressure>.03)spec(ripple.hit.id,focus,.057,pressure*.92,true);
  if(gleam<.001||intensity<.01)return;
  const fire=gleam*limit(intensity,0,1);
  const osc=sin(clock*3.25);
@@ -686,7 +707,7 @@ function paint(t,age,dir=1,power=1,dt=0){
  ctx.fillStyle=dark?'#151518':'#ffffff';ctx.globalAlpha=1;ctx.fillRect(0,0,w,h);
  ctx.lineCap='round';ctx.lineJoin='round';
  for(const b of bands)place(b);
- if(wake)refract();
+ if(wake)refract(dt);
  if(finger&&dt>0)stepFinger(dt);
  if(finger)applyFinger();
  if(ripple)disturb();
@@ -746,7 +767,6 @@ function tick(now){
   time+=dt;seen=now;inertia(dt);age+=dt;
   if(age>=glintInterval){age-=glintInterval;dir=-dir}
   if(awake&&now<awake+1900)advance(dt);
-  if(wake)stepWake(dt);
   if(ripple)stepRipple(dt);
   draw(dt);run();
 }
