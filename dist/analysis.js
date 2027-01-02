@@ -612,7 +612,54 @@ function updateTime() {
   $('elapsed').textContent = duration ? '合计 '+duration+' 分钟' : '合计 —';
   return duration;
 }
+// All quick entries use the ordinary score form, validation, and owner-scoped sync.
+let quickEntry, quickEdit=false, initialExamSync=false;
+function readyForEntry(){return storageKey==='pure-exams-v1:guest'||initialExamSync;}
+function checkOwner(){
+  const id=account.user?.id;
+  if(storageKey!=='pure-exams-v1:'+(id||'guest') || (account.readSession()?.user_id||null)!==(id||null))
+    throw Error('账号已更改，请重新打开录入链接。');
+  if(id)account.assertOwner(id);
+}
+function prefill(data,submit,close){
+  checkOwner();
+  if(!sourceMap.has(data.paper))throw Error('这套试卷暂时不可用，请核对卷别。');
+  close();
+  openEditor(data.paper);
+  quickEdit=true;
+  $('editor-title').textContent=account.user?'核对成绩 · '+account.user.nickname:'核对成绩 · 仅存本机';
+  $('date').value=data.date;
+  $('duration').value=data.solve??'';
+  $('review').value=data.check??'';
+  $('reflection').value=data.reflection;
+  for(const [i,row] of [...$('questions').children].entries()){
+    const input=row.querySelector('.score');
+    input.value=data.scores[i];
+    row.querySelector('.note').value=data.notes[i];
+    for(const box of row.querySelectorAll('.cause'))box.checked=box.value===data.causes[i];
+    // A lost mark does not necessarily imply weakness in every topic on a question.
+    if(data.scores[i]<Number(input.max))for(const box of row.querySelectorAll('.weak-type'))box.checked=false;
+  }
+  $('date').onchange();updateScore();updateTime();
+  $('editor').querySelector('.editor-body').scrollTop=0;
+  if(submit)save(false);
+}
+async function startQuickEntry(hash){
+  if($('editor').open||$('recovery').open)return;
+  $('ai-open').disabled=true;
+  try{
+    const {createQuickEntry}=await import('./ai-score.js?v=1');
+    checkOwner();
+    quickEntry??=createQuickEntry({account,read,catalog,edit:prefill,ready:readyForEntry,today:()=>dateString(new Date())});
+    if(!$('editor').open&&!$('recovery').open&&!$('ai-score').open){
+      quickEntry.open(hash);
+      if(location.hash===hash)history.replaceState(history.state,'',location.pathname+location.search);
+    }
+  }catch(e){notify('无法打开 AI 快捷录入，请刷新后重试。'+e.message);}
+  finally{$('ai-open').disabled=false;}
+}
 function openEditor(key, attempt) {
+  quickEdit=false;
   editing=attempt;
   dirty=false;
   const unit=key?.split('-')[0] || [...chosenUnits][0] || 'P1';
@@ -683,6 +730,18 @@ function save(draft) {
       review:duration && !$('review-field').hidden ? Number($('review').value) : undefined,
       reflection:$('reflection').value,questions,draft};
     const current=read();
+    if(quickEdit){
+      checkOwner();
+      if(!readyForEntry())throw Error('请等云端记录同步完成后再保存。');
+      const same=current.filter(a=>a.paper===entry.paper && a.date===entry.date);
+      if(same.length){
+        const identical=same.some(a=>a.questions.every((q,i)=>q.score===questions[i].score));
+        const message=identical?'当天已有同卷、逐题得分相同的记录。':'当天已经登记过这套卷。';
+        if(!confirm(message+'确认这是另一次作答，并新增一条记录吗？'))return;
+        checkOwner();
+        if(JSON.stringify(current)!==JSON.stringify(read()))throw Error('记录已变化，请重新核对。');
+      }
+    }
     if (editing && current.find(r=>r.id===editing.id)?.updated!==editing.updated) throw Error('该记录已在另一页面更新，请重新打开后编辑。');
     write([...current.filter(a=>a.id!==entry.id),entry]);
     syncNative(entry).catch(()=>notify('成绩已保存在本机，题库账号标记暂未确认同步。'));
@@ -1042,6 +1101,8 @@ async function init(){
       apply(rows){write(rows,true);render();},
       status(message){
         $('sync-state').textContent=message;
+        if(message.startsWith('已同步'))initialExamSync=true;
+        if($('ai-score').open)quickEntry?.checkState();
         if(account.user)$('cloud-account-link').textContent=account.user.nickname;
         $('original-backup').hidden=!localStorage.getItem(storageKey+':before-sync');
       }});
@@ -1049,7 +1110,12 @@ async function init(){
   }
   $('create').disabled=false;$('workspace').hidden=false;
   if(location.hash==='#history')$('history').scrollIntoView({block:'start'});
-  if(Object.hasOwn(catalog,key)){
+  $('ai-open').disabled=false;
+  $('ai-open').onclick=()=>startQuickEntry('#ai');
+  const quickLink=()=>/^#ai(?:=|$|-return-)/.test(location.hash);
+  window.addEventListener('hashchange',()=>{if(quickLink())startQuickEntry(location.hash);});
+  if(quickLink())startQuickEntry(location.hash);
+  else if(Object.hasOwn(catalog,key)){
     openEditor(key);
     history.replaceState(null,'','analysis.html?unit='+unit);
   }

@@ -19,7 +19,7 @@ const block=get('analysis.html').match(archive)?.[0];
 assert(block && block === get('extra-papers.html').match(archive)?.[0],'Check both embedded paper catalogues');
 if(root!==source){
   for(const name of readdirSync(source)){
-    if(!/\.(html|js|css|webmanifest|png)$/.test(name))continue;
+    if(!/\.(html|js|css|webmanifest|png)$/.test(name) && !['llms.txt','ai-papers.json'].includes(name))continue;
     copyFileSync(join(source,name),join(root,name));
   }
 }

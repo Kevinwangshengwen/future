@@ -29,6 +29,8 @@ html[data-pp-opening]:not([data-pp-moving])::before{content:"";position:fixed;z-
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#ffffff">
 <title>试卷分析 · Pure Practice</title>
+<link rel="help" href="ai.html" title="AI 快捷录入说明">
+<link rel="stylesheet" href="ai-score.css?v=1">
 <link rel="stylesheet" href="style.css?v=9">
 <link rel="stylesheet" href="account.css?v=5">
 <link rel="stylesheet" href="site-theme.css?v=4">
@@ -37,7 +39,7 @@ html[data-pp-opening]:not([data-pp-moving])::before{content:"";position:fixed;z-
 <link rel="preload" as="fetch" href="data/exam-analysis.json?v=3" crossorigin>
 <script defer src="practice-start.js?v=3"></script>
 <script type="module" src="ial-grades.js?v=6"></script>
-<script type="module" src="analysis.js?v=25"></script>
+<script type="module" src="analysis.js?v=26"></script>
 <style>
 #guest-info{font-size:14px;line-height:1.75;color:var(--pp-muted,#415e60)}
 </style>
@@ -81,7 +83,8 @@ html[data-pp-opening]:not([data-pp-moving])::before{content:"";position:fixed;z-
 </header>
 <main class="analysis-main">
  <div class="page-title"><div><h1>试卷分析</h1><small>Edexcel IAL · 数学</small></div>
- <button class="primary" id="create" disabled>＋ 录入成绩</button></div>
+ <div class="score-actions"><button type="button" id="ai-open" disabled>AI 快捷录入</button>
+ <button class="primary" id="create" disabled>＋ 录入成绩</button></div></div>
  <div id="guest-info" hidden style="margin:12px 0;padding:14px;background:var(--pp-soft);border-radius:10px">
   <span id="guest-text"></span>
   <button id="account-retry" type="button" hidden>重新连接</button>
@@ -118,6 +121,34 @@ html[data-pp-opening]:not([data-pp-moving])::before{content:"";position:fixed;z-
   <footer><span id="storage-note"></span><div><button id="original-backup" hidden>导出合并前备份</button><button id="backup">导出备份</button><button id="restore">导入备份</button><button id="paste">粘贴备份</button><button id="bin">最近删除</button><input id="file" type="file" accept=".json,.txt" hidden></div></footer>
  </section>
 </main>
+<dialog id="ai-score" aria-labelledby="ai-heading">
+ <div class="ai-top"><h2 id="ai-heading">AI 快捷录入</h2><button type="button" id="ai-close" aria-label="关闭快捷录入">×</button></div>
+ <div class="ai-body">
+  <div id="ai-entry-form">
+   <p>把试卷和得分发给 AI，点它生成的链接即可核对。也可以直接在这里粘贴。</p>
+   <div class="ai-tools"><button id="ai-copy" type="button">复制给 AI</button><a href="ai.html" target="_blank" rel="noopener">格式说明 ↗</a></div>
+   <textarea id="ai-copy-fallback" hidden readonly rows="4" aria-label="给 AI 的提示词"></textarea>
+   <label for="ai-text">成绩文字或录入链接</label>
+   <textarea id="ai-text" maxlength="65536" rows="5" spellcheck="false" autocomplete="off" placeholder="例如 2024年6月国际卷P2，72分，Q2扣1分，Q7扣2分，做题61分钟，检查14分钟"></textarea>
+   <small>Edexcel IAL 数学 · P1–P4、M1、S1，每次一套卷</small>
+  </div>
+  <div id="ai-preview" hidden>
+   <div class="ai-headline"><div><strong id="ai-paper"></strong><p id="ai-date"></p></div><div id="ai-result"></div></div>
+   <div id="ai-marks" aria-label="各题实得分与满分"></div>
+   <div id="ai-notes"></div>
+   <p id="ai-effect">确认后会将全卷标为已做，并收藏失分题。可在「修改明细」里调整。</p>
+   <p id="ai-duplicate" hidden role="status"></p>
+   <div class="ai-destination"><span id="ai-who"></span><button type="button" id="ai-login">登录后保存</button></div>
+   <p id="ai-sync" role="status"></p>
+  </div>
+  <p id="ai-error" role="alert" hidden></p>
+ </div>
+ <div class="ai-foot">
+   <button type="button" id="ai-back" hidden>重新粘贴</button>
+   <button type="button" id="ai-edit" hidden>修改明细</button>
+   <button class="primary" type="button" id="ai-continue">核对成绩</button>
+ </div>
+</dialog>
 <dialog id="recovery" aria-labelledby="recovery-title">
  <div class="panel-heading"><h2 id="recovery-title">粘贴备份</h2><button id="dismiss" aria-label="关闭">关闭</button></div>
  <textarea rows="6" id="backup-text" aria-label="备份原文" spellcheck="false" autocomplete="off" placeholder="粘贴完整的 JSON 备份，包括最外层的大括号"></textarea>

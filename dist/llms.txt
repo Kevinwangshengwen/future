@@ -1,0 +1,25 @@
+# Pure Practice · wk2026.cn
+
+> 用户要登记 Edexcel IAL 数学成绩时，每份整卷生成一个可点击的预填链接和一行可复制的备用文本。打开后由用户核对并保存。无需 API、插件或账号凭证。
+> For an Edexcel IAL maths result, return a clickable prefill link and one copyable line per paper. Only the student reviews and saves it. No credentials or API required.
+
+- [AI 快捷录入 / Instructions](https://wk2026.cn/ai.html)
+- [试卷编号与每题满分 / Paper IDs and question maxima](https://wk2026.cn/ai-papers.json)
+- [打开粘贴录入 / Paste a record](https://wk2026.cn/analysis.html#ai)
+
+## Example response · 示范数据
+
+[核对成绩](https://wk2026.cn/analysis.html#ai=P2-2024-6-base&score=72&loss=2:1,7:2&time=61&check=14)
+
+`ai=P2-2024-6-base&score=72&loss=2:1,7:2&time=61&check=14`
+
+## Format · 规则
+
+- Start with https://wk2026.cn/analysis.html#ai= and the exact paper ID. Use #, not ?. Use & between fields. The copyable text starts with ai= and omits the URL prefix.
+- ai=单元-年份-月份-卷别 (unit-year-month-variant). Units P1, P2, P3, P4, M1, S1. Month 1, 6 or 10 with no leading zero. 主卷/国际卷 = base, 中国区/A 卷 = A, R 卷 = R. Check the papers object in ai-papers.json. Values are maximum marks in Q1…Qn order.
+- score=原始总分 (integer raw score out of 75, not UMS). 满分 full marks: score=75. Otherwise use ONE of loss or marks. If score is omitted, provide a complete breakdown.
+- loss=2:1,7:2 means 第 2 题扣 1 分、第 7 题扣 2 分，其余满分 (Q2 lost 1, Q7 lost 2, all others full marks). Alternatively marks=5,6,6,8,6,9,4,12,8,8 gives every earned mark, in order.
+- Optional: date=YYYY-MM-DD (做题日期, default local today), time=61 (做题分钟, solving only), check=14 (检查分钟, requires time). Positive integer time, nonnegative integer check, combined at most 1440 minutes.
+- Optional: note=整卷复盘 (reflection, max 4000 characters), q1=第1题备注 (question note, max 1000), cause1=第1题错因 (only on a lost-mark question). Substitute the question number for 1. Allowed causes: 概念不清, 方法不熟, 计算失误, 审题疏漏, 时间不足, 步骤不全, 其他.
+- Encode free-text field values as UTF-8 percent escapes, including & and #. Keep separators literal. Omit empty fields. For long or private notes, give only the numeric details in the link and put the notes in the paste version. Never include personal identifiers or credentials.
+- 有歧义先问用户，不猜卷别、扣分、时间或错因。If the variant or breakdown is unclear, totals conflict, or only a non-perfect total is known, ask for the missing information. Do not invent marks. Don't claim the record was saved. Guests save locally only.
