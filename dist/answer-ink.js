@@ -1,38 +1,8 @@
-// Two coordinates per sample, stored as printable characters to keep long papers small.
-// Keep the original 840-unit width. Negative part-local Y (crossing upwards)
-// uses a reserved range which never occurs in legacy 246/480-unit pads.
+import {mountPen,currentPen,encode,unpack,drawStroke,paint as paintStroke,samplePressure,simplify,distance as segmentDistance} from './pp-pen.js?v=1';
+export {encode,unpack};
+
+// Keep the original 840-unit width and each subpart's local origin.
 const width=840;
-export const encode=points=>points.map(([x,y])=>String.fromCharCode(256+x,y<0?32768-y:256+y)).join('');
-export function unpack(line){
-  const points=[];
-  if(typeof line==='string')for(let i=0;i+1<line.length;i+=2)
-    points.push([line.charCodeAt(i)-256,line.charCodeAt(i+1)>=32768?32768-line.charCodeAt(i+1):line.charCodeAt(i+1)-256]);
-  return points;
-}
-function stroke(svg,points){
-  const el=document.createElementNS('http://www.w3.org/2000/svg','polyline');
-  el.setAttribute('points',points.length===1?[points[0],points[0]].join(' '):points.join(' '));
-  svg.append(el);
-  return el;
-}
-function segmentDistance([x,y],[a,b],[c,d]){
-  const u=c-a,v=d-b,t=Math.min(1,Math.max(0,((x-a)*u+(y-b)*v)/(u*u+v*v||1)));
-  return Math.hypot(a+t*u-x,b+t*v-y);
-}
-function simplify(points) {
-  if(points.length<=2)return points;
-  const keep=new Set([0,points.length-1]),stack=[[0,points.length-1]];
-  while(stack.length){
-    const [a,b]=stack.pop();
-    let best=1.15,index;
-    for(let j=a+1;j<b;j++){
-      const d=segmentDistance(points[j],points[a],points[b]);
-      if(d>best){best=d;index=j}
-    }
-    if(index!==undefined){keep.add(index);stack.push([a,index],[index,b])}
-  }
-  return points.filter((_,i)=>keep.has(i));
-}
 const symbols={
   pan:'M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3',
   add:'M4 6h16M12 10v11M7 16h10',
@@ -66,7 +36,7 @@ export function showScript(host,answer){
     box.firstChild.textContent=name;
     const svg=box.lastChild;
     svg.setAttribute('viewBox',[-5,top-20,width+10,Math.max(90,bottom-top+40)].join(' '));
-    for(const path of paths)if(path.length)stroke(svg,path);
+    lines.forEach((line,i)=>{if(paths[i].length)drawStroke(svg,line)});
     host.append(box);
   }
 }
@@ -115,6 +85,10 @@ export function mountPad(host,{parts,subject,start,change,select,apply,keyboard}
   const get=s=>host.querySelector(s),button=name=>get('[data-pad="'+name+'"]');
   const [picker,layer]=host.querySelectorAll('select');
   const scroll=get('.pad-scroll'),svg=get('.notebook'),labels=get('.ink-labels'),status=get('.pad-read');
+  const bar=mountPen(host,()=>{
+    if(!drag&&mode!=='pen'){mode='pen';controls();suggest()}
+  });
+  scroll.before(bar);
   const rows=parts.map(({label,kind,answer,marks},i)=>{
     picker.add(new Option(label,i));
     const tag=document.createElement('span');tag.textContent=label;labels.append(tag);
@@ -150,8 +124,9 @@ export function mountPad(host,{parts,subject,start,change,select,apply,keyboard}
       const pages=side==='answer'?[row.answer.hand?.answer]:row.answer.hand?.work;
       row.paths=[];
       pages?.forEach((page,k)=>page?.forEach((line,j)=>{
-        const pts=unpack(line).map(([x,y])=>[x,row.top+480*k+y]);
-        if(pts.length)row.paths.push({pts,k,j,el:stroke(svg,pts)});
+        const offset=row.top+480*k;
+        const pts=unpack(line).map(([x,y])=>[x,offset+y]);
+        if(pts.length)row.paths.push({pts,k,j,el:drawStroke(svg,line,offset)});
       }));
     }
     controls();
@@ -277,10 +252,19 @@ export function mountPad(host,{parts,subject,start,change,select,apply,keyboard}
     }
     const last=d.points.at(-1);
     if(last&&Math.hypot(x-last[0],y-last[1])<1.1)return;
+    const dx=last?(x-last[0])/d.scale:0,dy=last?(y-last[1])/d.scale:0;
+    pt.push(samplePressure(e,last?.[2],dx,dy,e.timeStamp-d.at));
+    d.at=e.timeStamp;
     d.points.push(pt);
-    if(!d.path)d.path=stroke(svg,[pt]);
-    else{
-      const p=svg.createSVGPoint();p.x=x;p.y=y;d.path.points.appendItem(p);
+    if(!d.path){
+      d.path=document.createElementNS('http://www.w3.org/2000/svg','g');
+      svg.append(d.path);
+      paintStroke(d.path,d.points,d.style);
+    }else if(!d.frame){
+      d.frame=requestAnimationFrame(()=>{
+        d.frame=0;
+        if(drag===d)paintStroke(d.path,d.points,d.style);
+      });
     }
   }
   function end(e){
@@ -289,6 +273,7 @@ export function mountPad(host,{parts,subject,start,change,select,apply,keyboard}
     picker.disabled=layer.disabled=false;
     if(d.pan){drag=null;return}
     if(e.type==='pointerup')draw(e);
+    if(d.frame)cancelAnimationFrame(d.frame);
     drag=null;
     const row=d.owner;
     if(!d.erase)d.touched.add(row);
@@ -302,13 +287,13 @@ export function mountPad(host,{parts,subject,start,change,select,apply,keyboard}
         }
         paint();
       }else{
-        const h=hand(row),pts=simplify(d.points);
+        const h=hand(row),pts=simplify(d.points,d.style.type==='f');
         const page=side==='answer'?h.answer:(h.work[0]??=[]);
-        const j=page.push(encode(pts.map(([x,y])=>[x,y-row.top])))-1;
+        const j=page.push(encode(pts.map(([x,y,p])=>[x,y-row.top,p]),d.style))-1;
         const bottom=extent([pts]).bottom;
         if(row===rows.at(-1)&&bottom-row.top>(h.space?.[side]||0))
           (h.space??={})[side]=bottom-row.top+4;
-        d.path.setAttribute('points',pts.length===1?[pts[0],pts[0]].join(' '):pts.join(' '));
+        paintStroke(d.path,pts,d.style);
         row.paths.push({pts,k:0,j,el:d.path});
       }
       updated();
@@ -330,7 +315,8 @@ export function mountPad(host,{parts,subject,start,change,select,apply,keyboard}
     const row=rows.find(r=>y<r.top+r.size)||rows.at(-1);
     cancelReading();status.replaceChildren();choose(row.i);
     picker.disabled=layer.disabled=true;
-    drag={id:e.pointerId,left:rect.left,top:rect.top,scale,owner:row,points:[],touched:new Set(),erase:mode==='eraser'||e.button===5};
+    drag={id:e.pointerId,left:rect.left,top:rect.top,scale,owner:row,points:[],touched:new Set(),
+      style:currentPen(),at:e.timeStamp,erase:mode==='eraser'||e.button===5};
     draw(e);
   };
   svg.onpointermove=e=>{
@@ -345,5 +331,5 @@ export function mountPad(host,{parts,subject,start,change,select,apply,keyboard}
   const observer=new ResizeObserver(()=>{if(!disposed&&!drag)layout()});
   observer.observe(scroll);
   paint();jump(index);
-  return {jump:toAnswer,dispose(){disposed=true;cancelReading();observer.disconnect();host.onclick=null;host.classList.remove('enlarged');host.replaceChildren()}};
+  return {jump:toAnswer,dispose(){disposed=true;if(drag?.frame)cancelAnimationFrame(drag.frame);cancelReading();observer.disconnect();host.onclick=null;host.classList.remove('enlarged');host.replaceChildren()}};
 }

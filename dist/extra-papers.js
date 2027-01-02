@@ -1,3 +1,4 @@
+import {calculatorAllowed} from './pp-tool-rules.js?v=1';
 import {mountResume} from './practice-records.js?v=1';
 let quickRange, edition, rangeBar, offerSpeedQuiz, validAnswer, chapterMatches, shuffle;
 // The archive never constructs question cards or starts a quiz.
@@ -446,6 +447,9 @@ function showQuestions(filtered, key) {
   offerQuiz(candidates, key);
   const matches=candidates.filter(({content})=>matchesChapters(content, scope, selected));
   const rows = paper.value ? matches.filter(({entry}) => paperGroup(entry, key) === paper.value) : matches;
+  // A mixed list must never leave the calculator open on a restricted paper.
+  if (key === 'addmaths') items.dataset.studyTools = String(rows.length > 0 &&
+    rows.every(({entry,content}) => calculatorAllowed(key,entry,content.searchText)));
   $('paper-count').textContent = `${rows.length} 道题`;
   sentinel?.disconnect();
   items.replaceChildren();
@@ -640,6 +644,8 @@ function archiveActions(entry, unit, subject, description) {
 
 function archiveRow(entry, unit, subject) {
   const row = element('article','pa-paper');
+  row.dataset.studyTools = JSON.stringify({paper:paperKey(unit||subject,entry),
+    calculator:calculatorAllowed(unit||subject,entry)});
   const month = (unit || subject === 'edexcel-further' ? mathsLabels : labels)[entry.month];
   const variant = unit ? entry.paper ? entry.paper + ' 卷' : '标准卷' : paperName(entry.paper,subject);
   const course = unit || schoolSubjects[subject]?.title || subjects[subject]?.[0];

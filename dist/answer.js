@@ -1,3 +1,5 @@
+import {calculatorAllowed} from './pp-tool-rules.js?v=1';
+import {mountPen,currentPen,paint,samplePressure,encode,drawStroke} from './pp-pen.js?v=1';
 import {mountDesk} from './answer-desk.js?v=1';
 import {edition} from './paper-edition.js';
 import {practiceStore,recordId,recordDate,isWholePaper,confirmRemoval,exitPractice} from './practice-records.js?v=1';
@@ -8,7 +10,7 @@ import {cropMarkup,createCropLoader} from './pdf-crops.js?v=7';
 import {evaluate,total,hasAnswer,hasWriting,needsConfirmation,missingRows} from './answer-marking.js?v=3';
 import {subjects,loadCatalog} from './answer-catalog.js?v=1';
 import {mountHub} from './answer-hub.js?v=1';
-import {mountPad,showScript,toggleHand} from './answer-ink.js?v=2';
+import {mountPad,showScript,toggleHand} from './answer-ink.js?v=3';
 import {structure} from './answer-maths.js?v=1';
 
 const $=id=>document.getElementById(id);
@@ -282,6 +284,8 @@ function showQuestion(index){
 }
 function renderPaper(){
   const q=current(),p=bank.papers.find(p=>p.id===q.paper);
+  $('desk').dataset.studyTools=JSON.stringify({subject,attempt:run.id,
+    calculator:calculatorAllowed(subject,p,q.searchText)});
   const pages=reference?q.markSchemePages:q.pages;
   const file=edition(p,q.pages[0]?.page||1);
   $('source').href=reference?p.ms+'#page='+(pages[0]?.sourcePage||pages[0]?.page||1):file.href;
@@ -354,7 +358,11 @@ function resizeSheet(n){
   $('sheets').style.width=zoom+'%';
   $('scale').textContent=zoom+'%';$('minus').disabled=zoom<=75;$('plus').disabled=zoom>=250;
 }
+const paperPen=mountPen($('paper'));
+paperPen.hidden=true;
+$('paper-scroll').before(paperPen);
 function showInk(){
+  paperPen.hidden=!pen||run.finished;
   const q=current();
   $('sheets').classList.toggle('writing',pen);
   $('pen').setAttribute('aria-pressed',pen);
@@ -374,6 +382,7 @@ function showInk(){
   else if(!run.finished)$('paper-hint').textContent='点笔可在原题上画图、连线或标注。';
 }
 function drawLine(layer,stroke){
+  if(stroke.line)return drawStroke(layer,stroke.line);
   const line=document.createElementNS('http://www.w3.org/2000/svg','polyline');
   line.setAttribute('points',stroke.d);layer.append(line);
   return line;
@@ -381,25 +390,36 @@ function drawLine(layer,stroke){
 function wireDrawing(layers){
   // Capture on the starting page throughout. Each fragment uses its own
   // page's coordinates so a resize or a new PDF preview won't shift the ink.
-  let drag=null;
+  let drag=null, frame=0, lastStylus=-Infinity;
   const unit=n=>Math.round(1000*Math.min(1,Math.max(0,n)));
-  function point(x,y){
-    const {part,rects}=drag,box=rects[part.page],svg=layers[part.page];
-    const p=svg.createSVGPoint();
-    p.x=unit((x-box.left)/box.width);
-    p.y=unit((y-box.top)/box.height);
-    const xy=p.x+','+p.y;
-    if(!part.d){
-      part.d=xy+' '+xy;
-      drag.line=drawLine(svg,part);
-    }else if(xy!==drag.last){
-      part.d+=' '+xy;
-      drag.line.points.appendItem(p);
-    }
-    drag.last=xy;
+  function render(){
+    frame=0;
+    if(drag)paint(drag.group,drag.points,drag.style);
   }
-  function move({clientX:x,clientY:y}){
-    const d=drag;
+  function commitPart(){
+    if(frame)cancelAnimationFrame(frame);
+    render();
+    const {part,points,style}=drag;
+    part.line=encode(points,style);
+    // Legacy viewers still accept the plain coordinate list.
+    part.d=points.map(([x,y])=>x+','+y).join(' ');
+    if(points.length===1)part.d+=' '+part.d;
+    drag.group=null;drag.points=[];
+  }
+  function point(x,y){
+    const {part,rects,points}=drag,box=rects[part.page],svg=layers[part.page];
+    const px=unit((x-box.left)/(box.width||1)),py=unit((y-box.top)/(box.height||1));
+    if(!drag.group)drag.group=svg.appendChild(document.createElementNS('http://www.w3.org/2000/svg','g'));
+    const last=points.at(-1);
+    if(last&&px===last[0]&&py===last[1])return;
+    points.push([px,py,drag.pressure]);
+    if(!frame)frame=requestAnimationFrame(render);
+  }
+  function move(e){
+    const d=drag,{clientX:x,clientY:y}=e;
+    if(e.pointerType==='pen')lastStylus=performance.now();
+    d.pressure=samplePressure(e,d.pressure,x-d.x,y-d.y,e.timeStamp-d.at);
+    d.at=e.timeStamp;
     // Interpolate both ends of every crossed seam, even in a fast flick.
     while(true){
       const page=d.part.page,box=d.rects[page];
@@ -407,7 +427,7 @@ function wireDrawing(layers){
       if(!dir||!d.rects[page+dir])break;
       const edge=dir===1?box.bottom:box.top;
       const cut=d.x+(x-d.x)*Math.max(0,(edge-d.y)/(y-d.y));
-      point(cut,edge);
+      point(cut,edge);commitPart();
       d.part={page:page+dir};
       (d.stroke.continuation??=[]).push(d.part);
       point(cut,edge);
@@ -417,25 +437,34 @@ function wireDrawing(layers){
   function finish(e){
     if(!drag||drag.id!==e.pointerId)return;
     if(e.type==='pointerup')move(e);
-    const {owner}=drag;
-    drag=null;$('undo').disabled=false;navigation();save();
+    const {owner,question,stroke}=drag;
+    commitPart();
+    drag=null;
+    if(question!==current()||run.finished)return;
+    (edit(question,owner).ink??=[]).push(stroke);
+    $('undo').disabled=false;navigation();save();
     const info=$('ink-'+owner);if(info)info.textContent='已在原图书写';
   }
   layers.forEach((layer,page)=>{
     layer.onpointerdown=e=>{
-      if(drag||!pen||run.finished||!e.isPrimary||e.button!==0)return;
+      if(!pen||run.finished||!e.isPrimary||e.button!==0)return;
+      if(e.pointerType==='touch'&&(performance.now()-lastStylus<600||Math.max(e.width,e.height)>40))return;
+      if(e.pointerType==='pen'&&drag?.touch){
+        cancelAnimationFrame(frame);frame=0;drag=null;showInk();
+      }
+      if(drag)return;
       e.preventDefault();
       layer.setPointerCapture(e.pointerId);
       const stroke={page,time:Date.now()};
       drag={stroke,part:stroke,id:e.pointerId,owner:active,x:e.clientX,y:e.clientY,
+        points:[],question:current(),style:currentPen(),touch:e.pointerType==='touch',at:e.timeStamp,
         rects:layers.map(el=>el.getBoundingClientRect())};
-      point(e.clientX,e.clientY);
-      (edit(current(),active).ink??=[]).push(stroke);
+      move(e);
     };
     layer.onpointermove=e=>{
       if(!drag||drag.id!==e.pointerId)return;
-      for(const sample of e.getCoalescedEvents?.()||[])move(sample);
-      move(e);
+      const samples=e.getCoalescedEvents?.();
+      if(samples?.length)for(const sample of samples)move(sample);else move(e);
     };
     layer.onpointerup=layer.onpointercancel=layer.onlostpointercapture=finish;
   });
