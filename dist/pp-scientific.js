@@ -1,3 +1,6 @@
+import {createFormula,formulaCSS} from './pp-formula.js?v=1';
+import {key,keyboard,updateKeys,keypadCSS} from './pp-keypad.js?v=1';
+
 // Pure Practice · scientific keypad. No external services or script evaluation.
 export const {mount,parse} = (() => {
   const { PI, abs, floor, round, log10 } = Math;
@@ -143,106 +146,67 @@ export const {mount,parse} = (() => {
     }
     return '';
   }
-  const css = `
-.pp-sci{font:14px -apple-system,BlinkMacSystemFont,Arial,sans-serif;position:relative;box-sizing:border-box;width:100%;color:#242c37;padding:11px 12px 15px;background:linear-gradient(112deg,#ecf0f4,#d9dfe6 48%,#f0f2f5);border-radius:16px;user-select:none;-webkit-user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-.pp-sci *{box-sizing:border-box}
-.pp-sci .lcd{background:linear-gradient(#dae6e0,#e8efeb);border:3px solid #404850;border-radius:10px;box-shadow:0 1px 0 white,inset 0 2px 4px #26372828;padding:4px 9px;font-family:Menlo,Consolas,monospace;color:#172c29}
-.pp-sci .flags{display:flex;gap:8px;align-items:center;font:600 10px/14px Arial,sans-serif;letter-spacing:.04em}
-.pp-sci .flags span{margin-left:auto;font-size:10px;letter-spacing:0;font-weight:500}
-.pp-sci .formula,.pp-sci output{display:block;font:18px/23px Menlo,Consolas,monospace;overflow-x:auto;white-space:nowrap;scrollbar-width:none;cursor:text;height:23px}
-.pp-sci output{text-align:right;font-size:21px;line-height:26px;height:26px;user-select:text;-webkit-user-select:text}
-.pp-sci .formula i{display:inline-block;vertical-align:middle;height:17px;width:2px;background:currentColor}
-.pp-sci .keys{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px 6px;margin:9px 0 0}
-.pp-sci .digits{grid-template-columns:repeat(5,minmax(0,1fr));margin-top:10px}
-.pp-sci button{position:relative;cursor:pointer;appearance:none;padding:0;background:linear-gradient(#414b59,#29313e);border:none;color:white;border-radius:7px 7px 9px 9px;box-shadow:0 2px 0 #131b25,inset 0 1px 1px #ffffff52,0 3px 4px #101a2729;font:500 14px/1 Arial,sans-serif;height:28px;margin:11px 0 0}
-.pp-sci button small{position:absolute;top:-11px;left:0;right:0;text-align:center;color:#865016;font:600 10px/11px Arial,sans-serif;white-space:nowrap}
-.pp-sci small b{color:#a62f51;font-size:9px;padding-left:3px}
-.pp-sci .top{margin:0;color:#243547;background:linear-gradient(#fff,#d7dde3);box-shadow:0 2px 0 #89939f,0 3px 4px #192d421c;font:bold 11px Arial;border-radius:16px}
-.pp-sci .top small{top:0;font-size:8px;line-height:9px}
-.pp-sci .top[data-key=MENU]{padding-top:6px}
-.pp-sci .top:first-child{color:#925915}
-.pp-sci .top:nth-child(2){color:#aa3056}
-.pp-sci .nav{grid-area:1/3/3/5;display:grid;gap:2px;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,1fr);background:#333e49;padding:3px;border-radius:45%;overflow:hidden}
-.pp-sci .nav button{margin:0;background:linear-gradient(120deg,#fafcff,#a9b5c3);color:#28303b;height:100%;font-size:12px;border-radius:4px;box-shadow:none}
-.pp-sci .nav button:first-child,.pp-sci .nav button:last-child{grid-row:1/3;border-radius:70% 0 0 70%}
-.pp-sci .nav button:last-child{grid-column:3;border-radius:0 70% 70% 0}
-.pp-sci .digits button{background:linear-gradient(#fff,#f4f5f8);color:#192432;font:600 19px/1 Arial;height:34px;box-shadow:0 2px 0 #87919e,0 3px 4px #192d4226}
-.pp-sci .digits button:nth-child(4),.pp-sci .digits button:nth-child(5){background:linear-gradient(#3377cd,#19599e);color:white;font-size:15px;box-shadow:0 2px 0 #0d3d76,0 3px 4px #192d4226}
-.pp-sci .digits button:nth-child(18),.pp-sci .digits button:nth-child(19){font-size:15px}
-.pp-sci button:active,.pp-sci button[aria-pressed=true]{transform:translateY(1px);filter:brightness(.84)}
-.pp-sci button:focus-visible{outline:2px solid #1477ce;outline-offset:2px}
-.pp-sci .menu{position:absolute;top:92px;left:10px;right:10px;background:#f9fafc;box-shadow:0 5px 24px #1529324d;border:1px solid #bac1cc;padding:12px;border-radius:12px;font-size:12px;line-height:1.7}
-.pp-sci .menu button{padding:0 10px;margin:4px 2px;font-size:13px}
-@media (max-height:650px){.pp-sci .digits button{height:30px}.pp-sci .keys{row-gap:4px}.pp-sci button{height:25px}}
-`;
-  const functions = [
-    'SHIFT','ALPHA','MENU|SETUP','ON','OPTN','CALC|SOLVE','∫|d/dx','x|Σ',
-    '▭/▭','√|∛','x²|x³','xʸ|ˣ√','logₐ|10ˣ','ln|eˣ',
-    '(−)|log|A','° ′ ″||B','x⁻¹|x!|C','sin|sin⁻¹|D','cos|cos⁻¹|E','tan|tan⁻¹|F',
-    'STO|RCL','ENG','(|Abs',')|,|x','S⇔D||y','M+|M−|M'
-  ];
-  const numbers = ['7','8','9','DEL','AC|OFF','4','5','6','×|nPr','÷|nCr','1','2','3','+','−','0','.','×10ˣ|π|e','Ans|%','=|≈'];
-  const labels = {
-    '▭/▭':'输入分子后按分数键，再输入分母', '∫':'∫(函数,下限,上限)', 'd/dx':'d/dx(函数,点)',
-    'logₐ':'log(底数,真数)', 'MENU':'角度与使用说明', 'OPTN':'更多函数', 'CALC':'代入 x 的数值',
-    '° ′ ″':'结果转为度分秒', 'STO':'存入变量', 'S⇔D':'分数与小数切换', 'ENG':'工程计数法',
-    '◀':'向左移动', '▶':'向右移动', '▲':'上一条算式', '▼':'下一条算式'
-  };
-  function key(code,index) {
-    const [main,shift='',alpha=''] = code.split('|');
-    const cls = index < 4 ? 'top' : '';
-    return `<button type="button" class="${cls}" data-key="${main}" data-shift="${shift}" data-alpha="${alpha}" aria-label="${main}" title="${labels[main]||main}"><small>${shift}${alpha ? '<b>'+alpha+'</b>' : ''}</small>${main === '◀' ? '◂' : main === '▶' ? '▸' : main}</button>`;
+
+  // Preserve the surd for a single square root of a small positive integer.
+  function surd(tokens){
+    if(tokens[0]!=='√(' || tokens.at(-1)!==')' || tokens.length>9 ||
+       !tokens.slice(1,-1).every(t=>/^\d$/.test(t)))return '';
+    let n=Number(tokens.slice(1,-1).join('')),factor=1;
+    if(Number.isInteger(Math.sqrt(n)))return '';
+    for(let i=2;i*i<=n;i++)while(n%(i*i)===0){factor*=i;n/=i*i}
+    return (factor===1?'':factor)+'√'+n;
+  }
+  function display(output,value,notice){
+    output.classList.toggle('note',notice);
+    output.textContent=value;
+    output.style.fontSize=!notice&&value.length>16?'18px':'';
+    const ratio=/^(−?)(\d+)⁄(\d+)$/.exec(value);
+    const root=/^(\d*)√(\d+)$/.exec(value);
+    const exponent=/^([-\d.]+)(?:×10\^|ᴇ)(-?\d+)$/.exec(value);
+    if(ratio) output.innerHTML=ratio[1]+'<span class="ratio"><span>'+ratio[2]+'</span><span class="slash">⁄</span><span>'+ratio[3]+'</span></span>';
+    if(root) output.innerHTML=root[1]+'<span class="surd"><span class="slash">√</span><svg aria-hidden="true" viewBox="0 0 18 26" preserveAspectRatio="none"><path d="M0 14 4 12.5 8 24 15 1H18" stroke="currentColor" stroke-width="1.6" fill="none"/></svg><span class="value">'+root[2]+'</span></span>';
+    if(exponent)output.innerHTML=exponent[1]+'×10<sup>'+exponent[2]+'</sup>';
   }
   function mount(container) {
-    const el = document.createElement('div');
-    el.className = 'pp-sci';
-    el.tabIndex = -1;
-    el.innerHTML = `<style>${css}</style><div class="lcd"><div class="flags"><strong></strong><b></b><span></span></div><div class="formula"></div><output aria-live="polite"></output></div>
-    <div class="keys">${functions.map(key).join('')}<div class="nav">${['◀','▲','▼','▶'].map(k=>key(k,5)).join('')}</div></div>
-    <div class="keys digits">${numbers.map((k)=>key(k,5)).join('')}</div><div class="menu" hidden></div>`;
+    const el=document.createElement('div');
+    el.className='pp-sci';
+    el.tabIndex=-1;
+    el.innerHTML='<style>'+keypadCSS+formulaCSS+'</style>'+
+      '<div class="model"><b>PURE PRACTICE<i>fx-991EX</i></b><em aria-hidden="true"></em></div>'+
+      '<div class="lcd"><div class="flags"><strong></strong><b></b><span></span></div>'+
+      '<div class="formula" aria-label="输入算式"></div><output aria-live="polite"></output></div>'+
+      keyboard()+'<div class="menu" hidden></div>';
     container.replaceChildren(el);
     const $ = s => el.querySelector(s);
-    const line = $('.formula'), output = $('output'), menu = $('.menu');
-    const mem = { Ans:0, A:0,B:0,C:0,D:0,E:0,F:0,M:0,y:0,π:PI,e:Math.E };
-    let angle = 'DEG', xVal = 0, modifier = '', tokens = [], pos = 0, result = null;
-    let solving = false, fractionStart = null, message = '', disabled = false, history = [], h = 0, saved = null, hint = '';
-    function draw() {
-      $('.flags strong').textContent = disabled ? '' : angle;
-      $('.flags b').textContent = modifier + (mem.M ? '  M' : '');
-      $('.flags span').textContent = disabled ? '按 ON 开机' : saved ? (solving ? '输入 x 初值，按 = 求零点' : '输入 x 的值，再按 =') : hint || 'MENU 切换角度';
-      $('[data-key=SHIFT]').setAttribute('aria-pressed',String(modifier === 'SHIFT'));
-      $('[data-key=ALPHA]').setAttribute('aria-pressed',String(modifier === 'ALPHA'));
-      line.replaceChildren();
-      const caret = document.createElement('i');
-      for (let j=0;j<=tokens.length;j++) {
-        if (j === pos && result === null && !disabled) line.append(caret);
-        if (j < tokens.length) {
-          const span = document.createElement('span');
-          span.textContent = tokens[j]; span.dataset.index = j;
-          line.append(span);
-        }
-      }
-      if (caret.parentNode) {
-        const offset = caret.getBoundingClientRect().left - line.getBoundingClientRect().left;
-        if (offset < 0 || offset > line.clientWidth - 4) line.scrollLeft += offset - line.clientWidth * .7;
-      } else line.scrollLeft = line.scrollWidth;
-      output.textContent = disabled ? '' : message || (result === null ? '0' : result);
-      output.style.fontSize = output.textContent.length > 16 ? '15px' : '';
+    const line = $('.formula'), output = $('output'), menu = $('.menu'), editor=createFormula(line);
+    const mem = {Ans:0,A:0,B:0,C:0,D:0,E:0,F:0,M:0,y:0,π:PI,e:Math.E};
+    let angle='DEG', xVal=0, modifier='', result=null, exact='';
+    let solving=false, message='', disabled=false, history=[], h=0, saved=null, hint='';
+    function draw(){
+      $('.flags strong').textContent=disabled?'':angle;
+      $('.flags b').textContent=modifier+(mem.M?'  M':'');
+      const tip = modifier==='SHIFT'?'点金色功能键':modifier==='ALPHA'?'选择红色变量':
+        saved?(solving?'输入 x 初值，按 = 求零点':'输入 x 的值，再按 ='):
+        hint || (result===null?editor.hint():'') || (editor.empty()?'SHIFT  x  求和　 MENU  设置':'');
+      $('.flags span').textContent=disabled?'按 ON 开机':tip;
+      updateKeys(el,modifier);
+      editor.render(result===null&&!disabled);
+      display(output,disabled?'':message||(result??(editor.empty()?'0':'')),!!message);
     }
-    function edit(list) { fractionStart = null; tokens = list.slice(); pos = tokens.length; result = null; hint = ''; }
-    function clear() { solving = false; edit([]); saved = null; h = history.length; modifier = ''; }
+    function edit(list=[]) { editor.restore(list); result=null; exact=''; hint=''; }
+    function clear() { solving=false; edit(); saved=null; h=history.length; modifier=''; }
     let selection='';
     function popup(options, info='') {
       menu.innerHTML = options.map(k=>key(k,6)).join('') + key('返回',6) + '<div>'+info+'</div>';
       menu.hidden = false;
     }
     function compute() {
-      if (fractionStart !== null) fail('按 ▼ 输入分母');
-      if (!tokens.length) fail('请先输入算式');
-      return parse(tokens,mem,angle)(xVal);
+      if (editor.empty()) fail('请先输入算式');
+      return parse(editor.tokens(),mem,angle)(xVal);
     }
     function run(decimalOnly=false) {
-      if (saved) { xVal = tokens.length ? compute() : xVal; edit(saved); saved = null; }
+      if (saved) { xVal = editor.empty() ? xVal : compute(); edit(saved); saved = null; }
+      const tokens=editor.tokens();
       if (solving) {
         solving = false;
         const f = parse(tokens,mem,angle);
@@ -267,12 +231,14 @@ export const {mount,parse} = (() => {
       }
       const v = compute();
       mem.Ans = v;
-      if (history.at(-1)?.join('') !== tokens.join('')) history.push(tokens.slice());
-      if (history.length > 32) history.shift();
-      h = history.length;
-      result = (!decimalOnly && !tokens.some(t => ['d/dx(','∫('].includes(t)) && fraction(v)) || decimal(v);
-      hint = tokens.some(t=>['d/dx(','∫('].includes(t)) ? '数值近似' : '';
-      if (tokens.includes('x') && !hint) hint = 'x = ' + decimal(xVal);
+      const entry=editor.snapshot();
+      if(JSON.stringify(history.at(-1))!==JSON.stringify(entry))history.push(entry);
+      if(history.length>32)history.shift();
+      h=history.length;
+      const numeric=tokens.some(t=>['d/dx(','∫('].includes(t));
+      exact=numeric?'':fraction(v)||surd(tokens);
+      result=(!decimalOnly&&exact)||decimal(v);
+      hint=numeric?'数值近似':editor.hasX()?'x = '+decimal(xVal):'';
     }
     function press(k,shift='',alpha='') {
       message = '';
@@ -296,8 +262,8 @@ export const {mount,parse} = (() => {
         return popup(['2 角度单位','DEG','RAD','GRAD'],'按 2 选择角度单位，也可以直接点选单位。');
       }
       if (k === 'MENU') return popup(['DEG','RAD','GRAD'],
-        'DEG 角度　RAD 弧度　GRAD 百分度<br>金色按 SHIFT，红色按 ALPHA。▲ ▼ 调出历史。<br>按 ▭/▭ 输入分子，按 ▼ 输入分母，▶ 结束。<br>∫(函数,下限,上限)　d/dx(函数,点)<br>数值微积分适用于平滑函数，逗号按 SHIFT 和 )。<br>输入 f(x)，按 SHIFT CALC，再输入初值，求附近一个零点。');
-      if (k === 'OPTN') return popup(['π','e',',','nCr','nPr','x!','Abs','log','sinh','cosh','tanh','d/dx','Σ']);
+        'DEG 角度　RAD 弧度　GRAD 百分度<br>直接点选空格或按 ▸ 移到下一格。<br>分数　填分子，按 ▼ 填分母。<br>根号　填完按 ▸，接着写根号外的算式。<br>求和　按 SHIFT 和 x，填算式、下限、上限。<br>积分　按 ∫，填算式、下限、上限。<br>求导　按 SHIFT 和 ∫，填算式、求导点。<br>求零点　输入 f(x)，按 SHIFT 和 CALC，再填初值。<br>按 ▲ 回看算式。数值微积分适合平滑函数。');
+      if (k === 'OPTN') return popup(['▭/▭','√','Σ','∫','d/dx','π','e',',','nCr','nPr','x!','Abs','log','sinh','cosh','tanh']);
       if (k === '返回') return;
       if (['DEG','RAD','GRAD'].includes(k)) { angle = k; result = null; return; }
       if (k === 'STO' || k === 'RCL') { modifier = k; popup(['A','B','C','D','E','F','x','y','M'],k === 'STO'?'选择存储位置':'选择要调用的变量'); return; }
@@ -305,34 +271,34 @@ export const {mount,parse} = (() => {
         k = alpha || k;
         if (!/^[A-FMxy]$/.test(k)) return;
         if (mod === 'STO') {
-          if (result === null && tokens.length) run();
+          if (result === null && !editor.empty()) run();
           if (k === 'x') xVal = mem.Ans; else mem[k] = mem.Ans;
           hint = k + ' = ' + decimal(mem.Ans);
           return;
         }
       }
       if (k === 'M+' || k === 'M−') {
-        if (result === null && tokens.length) run();
+        if (result === null && !editor.empty()) run();
         mem.M = finite(mem.M + mem.Ans * (k === 'M+' ? 1 : -1));
         hint = 'M = ' + decimal(mem.M); return;
       }
       if (k === 'CALC' || k === 'SOLVE') {
         if (saved) return run();
-        if (!tokens.includes('x')) {
+        if (!editor.hasX()) {
           if (k === 'SOLVE') fail('先输入含 x 的函数');
           return run();
         }
         solving = k === 'SOLVE';
-        saved = tokens.slice(); edit([]); return;
+        saved = editor.snapshot(); edit(); return;
       }
       if (k === '=' || k === '≈') { if (result === null) run(k === '≈'); else if (k === '≈') result = decimal(mem.Ans); return; }
       if (['S⇔D','ENG','° ′ ″'].includes(k)) {
         if (result === null) run();
         const v = mem.Ans;
         if (k === 'S⇔D') {
-          const f = fraction(v);
+          const f = exact || fraction(v);
           result = result === decimal(v) && f ? f : decimal(v);
-          if (!f) hint = '无简分数';
+          if (!f) hint = '当前为小数或整数';
         } else if (k === 'ENG') {
           const exp = v ? 3*floor(log10(abs(v))/3) : 0;
           result = decimal(finite(v/10**exp)) + '×10^' + exp;
@@ -342,55 +308,45 @@ export const {mount,parse} = (() => {
         }
         return;
       }
-      if (fractionStart !== null && ['▼','▶','▭/▭'].includes(k)) {
-        if (tokens.length > 197) fail('算式过长');
-        if (pos <= fractionStart + 1) fail('请先输入分子');
-        tokens.splice(pos,0,')','⁄','('); pos += 3;
-        fractionStart = null; hint = '输入分母，按 ▶ 或 ) 结束';
+
+      hint='';
+      if (k==='▲'||k==='▼'){
+        if(result===null && editor.vertical(k))return;
+        if(!history.length)return;
+        h=Math.max(0,Math.min(history.length,h+(k==='▲'?-1:1)));
+        edit(history[h]||[]);
         return;
       }
-      if (tokens.length < 200 && k === '▶' && pos === tokens.length && result === null &&
-          tokens.reduce((count,t) => count + (t.endsWith('(') ? 1 : t === ')' ? -1 : 0),0)>0) {
-        tokens.push(')'); pos++; hint = ''; return;
-      }
-      if (k === '▲' || k === '▼') {
-        h = Math.max(0,Math.min(history.length,h + (k === '▲' ? -1 : 1)));
-        edit(history[h] || []); return;
-      }
-      if (k === '◀' || k === '▶' || k === 'DEL') {
-        result = null;
-        if (k === 'DEL') {
-          if (pos) tokens.splice(--pos,1);
-          if (fractionStart !== null && pos <= fractionStart) { fractionStart = null; hint = ''; }
+      if(result!==null){
+        if(['◀','▶','DEL'].includes(k)) {
+          edit(editor.snapshot());
+          if(k==='▶')return;
+        } else {
+          edit();
+          if(operators[k]||postfix[k]||['x²','x³','x⁻¹','x!','xʸ','▭/▭','×10ˣ'].includes(k))editor.input('Ans');
         }
-        else pos = Math.max(0, Math.min(tokens.length,pos + (k === '◀' ? -1 : 1)));
-        return;
       }
-      const map = { 'x²':'²','x³':'³','xʸ':'^','(−)':'﹣','x⁻¹':'⁻¹','x!':'!','▭/▭':'⁄','×10ˣ':'ᴇ','logₐ':'log(','10ˣ':'10^(','eˣ':'e^(' };
-      const t = map[k] || (['sin','cos','tan','sin⁻¹','cos⁻¹','tan⁻¹','√','∛','ln','log','Abs','sinh','cosh','tanh','∫','d/dx','Σ'].includes(k) ? k+'(' : k);
-      if (result !== null) edit(operators[t] || postfix[t] ? ['Ans'] : []);
-      if (tokens.length >= 200) fail('算式过长');
-      if (t === '⁄' && (!pos || operators[tokens[pos-1]] || tokens[pos-1].endsWith('('))) {
-        fractionStart = pos; tokens.splice(pos++,0,'('); hint = '输入分子，再按 ▼ 输入分母'; return;
-      }
-      tokens.splice(pos++,0,t);
-      if (t === '∫(' || t === 'Σ(') hint = '函数,下限,上限  ·  SHIFT ) 输入逗号';
-      else if (t === 'd/dx(') hint = '函数,点  ·  SHIFT ) 输入逗号';
-      else if (k === 'logₐ') hint = '底数,真数  ·  SHIFT ) 输入逗号';
-      else if (t === '⁄') hint = '复杂分母请加括号';
+      editor.input(k);
     }
     function act(...args) {
-      try { press(...args); } catch (err) { message = err.message; result = null; }
+      try { press(...args); } catch (err) {
+        message=err.message;
+        result=null;
+        if(message.startsWith('请输入')) editor.focusEmpty();
+      }
       draw();
     }
     el.addEventListener('click',e=>{
       const btn = e.target.closest('button');
-      if (btn) { const {key,shift,alpha} = btn.dataset; act(key,shift,alpha); }
+      if(btn){
+        const {key,shift,alpha}=btn.dataset;
+        // Tapping the printed sum legend also opens the template on touchscreens.
+        if(!modifier && key==='x' && shift==='Σ' && e.target.closest('small')) act(shift);
+        else act(key,shift,alpha);
+      }
       else if (line.contains(e.target)) {
-        const target = e.target;
-        pos = target.dataset.index === undefined ? tokens.length :
-          Number(target.dataset.index) + Number(e.clientX > target.getBoundingClientRect().left + target.offsetWidth/2);
-        result = null; message = ''; draw(); el.focus({preventScroll:true});
+        editor.click(e.target,e.clientX);
+        result=null;message=hint='';draw();el.focus({preventScroll:true});
       }
     });
     el.addEventListener('keydown',e=>{
@@ -399,8 +355,11 @@ export const {mount,parse} = (() => {
       const k = map[e.key] || (/^[0-9.x^+()=,%!]$/.test(e.key) ? e.key : null);
       if (k) { e.preventDefault(); e.stopPropagation(); act(k); }
     });
+    const observer=new ResizeObserver(()=>editor.render(result===null&&!disabled));
+    observer.observe(line);
     draw();
-    return {destroy:()=>el.remove()};
+    return {destroy(){observer.disconnect();el.remove()}};
+
   }
   return {mount,parse};
 })();

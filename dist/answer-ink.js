@@ -1,4 +1,4 @@
-import {mountPen,currentPen,encode,unpack,drawStroke,paint as paintStroke,samplePressure,simplify,distance as segmentDistance} from './pp-pen.js?v=1';
+import {mountPen,currentPen,encode,unpack,drawStroke,paint as paintStroke,isPalm,markPen,simplify,distance as segmentDistance} from './pp-pen.js?v=2';
 export {encode,unpack};
 
 // Keep the original 840-unit width and each subpart's local origin.
@@ -73,7 +73,7 @@ let penSeen=false;
 // never the end of a stroke. The marks in the margin do not intercept input.
 export function mountPad(host,{parts,subject,start,change,select,apply,keyboard}){
   let side='answer',index=start,mode='pen',drag=null,timer,version=0,disposed=false;
-  let lastPen=-Infinity;
+  let zoom=1,pinch=null,pinchFrame=0;
   const undo=[],redo=[];
   host.innerHTML='<div class="pad-tools"><select aria-label="定位小问"></select>'+
     '<select aria-label="书写内容"><option value="answer">答案</option><option value="work">过程</option></select>'+
@@ -81,11 +81,13 @@ export function mountPad(host,{parts,subject,start,change,select,apply,keyboard}
     tool('add','为当前小问加长纸面')+tool('zoom','放大书写')+'</div>'+
     '<div class="pad-scroll" tabindex="0"><div class="ink-page"><div class="ink-labels"></div>'+
     '<svg class="notebook" role="img" aria-label="整页手写区"></svg></div></div>'+
-    '<div class="pad-bottom"><div class="pad-read" role="status"></div><button data-pad="type">键入</button></div>';
+    '<div class="pad-bottom"><button data-pad="fit" title="恢复原始大小" aria-label="恢复原始大小" hidden></button><div class="pad-read" role="status"></div><button data-pad="type">键入</button></div>';
   const get=s=>host.querySelector(s),button=name=>get('[data-pad="'+name+'"]');
   const [picker,layer]=host.querySelectorAll('select');
   const scroll=get('.pad-scroll'),svg=get('.notebook'),labels=get('.ink-labels'),status=get('.pad-read');
-  const bar=mountPen(host,()=>{
+  const page=get('.ink-page');
+  const bar=mountPen(host,tool=>{
+    if(!drag&&tool==='pen')penSeen=false;
     if(!drag&&mode!=='pen'){mode='pen';controls();suggest()}
   });
   scroll.before(bar);
@@ -135,6 +137,7 @@ export function mountPad(host,{parts,subject,start,change,select,apply,keyboard}
     button('undo').disabled=!undo.length;
     button('redo').disabled=!redo.length;
     for(const name of ['eraser','pan'])button(name).setAttribute('aria-pressed',mode===name);
+    bar.toggleAttribute('inactive',mode!=='pen');
     svg.dataset.mode=mode;
     picker.value=index;
     for(const row of rows)row.tag.classList.toggle('here',row===current());
@@ -215,7 +218,8 @@ export function mountPad(host,{parts,subject,start,change,select,apply,keyboard}
   };
   host.onclick=e=>{
     const name=e.target.closest('button')?.dataset.pad;
-    if(!name||drag)return;
+    if(!name||drag||pinch)return;
+    if(name==='fit'){magnify(1,0,scroll.scrollTop/zoom);return}
     if(name==='type'){keyboard(index);return}
     if(name==='undo')restore(undo,redo);
     if(name==='redo')restore(redo,undo);
@@ -234,9 +238,52 @@ export function mountPad(host,{parts,subject,start,change,select,apply,keyboard}
       if(row.size>=18000){status.textContent='本问纸面已达上限';return}
       (h.space??={})[side]=row.size+480;
       paint();change();
-      scroll.scrollTop=Math.max(0,(row.top+row.size)*scroll.clientWidth/width-scroll.clientHeight);
+      scroll.scrollTop=Math.max(0,(row.top+row.size)*svg.getBoundingClientRect().width/width-scroll.clientHeight);
     }
   };
+  // Zoom within the notebook, never the entire exam UI. Keep the coordinates
+  // under the midpoint of both fingers stable when zooming and panning.
+  function magnify(next,x,y){
+    zoom=Math.min(4,Math.max(1,next));
+    page.style.width=(zoom*100)+'%';
+    page.style.setProperty('--step',22*zoom+'px');
+    button('fit').hidden=zoom===1;
+    button('fit').textContent=Math.round(zoom*100)+'%';
+    scroll.scrollLeft=x;scroll.scrollTop=y;
+  }
+  function cancel(){
+    const d=drag;if(!d)return;
+    drag=null;
+    if(d.frame)cancelAnimationFrame(d.frame);
+    picker.disabled=layer.disabled=false;
+    if(d.pan)return;
+    d.path?.remove();
+    if(d.touched.size)paint();
+    suggest(350);
+  }
+  function center(a,b){
+    return {x:(a.x+b.x)*.5,y:(a.y+b.y)*.5,gap:Math.max(8,Math.hypot(a.x-b.x,a.y-b.y))};
+  }
+  function startPinch(e){
+    const first={id:drag.id,x:drag.lastX,y:drag.lastY},second={id:e.pointerId,x:e.clientX,y:e.clientY};
+    cancel();
+    const c=center(first,second),rect=scroll.getBoundingClientRect();
+    pinch={first,second,gap:c.gap,zoom,rect,x:scroll.scrollLeft+c.x-rect.left,y:scroll.scrollTop+c.y-rect.top};
+    svg.setPointerCapture(e.pointerId);
+  }
+  function scalePinch(e){
+    const p=pinch,pt=[p.first,p.second].find(t=>t.id===e.pointerId);
+    if(!pt)return;
+    pt.x=e.clientX;pt.y=e.clientY;
+    if(!pinchFrame)pinchFrame=requestAnimationFrame(flushPinch);
+  }
+  function flushPinch(){
+    pinchFrame=0;
+    const p=pinch;
+    if(!p||disposed)return;
+    const c=center(p.first,p.second),next=Math.min(4,Math.max(1,c.gap/p.gap*p.zoom));
+    magnify(next,p.x*next/p.zoom-c.x+p.rect.left,p.y*next/p.zoom-c.y+p.rect.top);
+  }
   function draw(e){
     const d=drag;
     const x=Math.round(Math.min(width,Math.max(0,(e.clientX-d.left)*d.scale)));
@@ -251,24 +298,27 @@ export function mountPad(host,{parts,subject,start,change,select,apply,keyboard}
       return;
     }
     const last=d.points.at(-1);
-    if(last&&Math.hypot(x-last[0],y-last[1])<1.1)return;
-    const dx=last?(x-last[0])/d.scale:0,dy=last?(y-last[1])/d.scale:0;
-    pt.push(samplePressure(e,last?.[2],dx,dy,e.timeStamp-d.at));
-    d.at=e.timeStamp;
+    if(last&&x===last[0]&&y===last[1])return;
     d.points.push(pt);
     if(!d.path){
       d.path=document.createElementNS('http://www.w3.org/2000/svg','g');
       svg.append(d.path);
-      paintStroke(d.path,d.points,d.style);
+      paintStroke(d.path,d.points,d.style,true);
     }else if(!d.frame){
       d.frame=requestAnimationFrame(()=>{
         d.frame=0;
-        if(drag===d)paintStroke(d.path,d.points,d.style);
+        if(drag===d)paintStroke(d.path,d.points,d.style,true);
       });
     }
   }
   function end(e){
+    if(pinch&&(pinch.first.id===e.pointerId||pinch.second.id===e.pointerId)){
+      if(pinchFrame){cancelAnimationFrame(pinchFrame);flushPinch()}
+      pinch=null;
+    }
     if(!drag||drag.id!==e.pointerId)return;
+    markPen(e);
+    if(e.type==='pointercancel'||isPalm(e)){cancel();return}
     const d=drag;
     picker.disabled=layer.disabled=false;
     if(d.pan){drag=null;return}
@@ -287,9 +337,9 @@ export function mountPad(host,{parts,subject,start,change,select,apply,keyboard}
         }
         paint();
       }else{
-        const h=hand(row),pts=simplify(d.points,d.style.type==='f');
+        const h=hand(row),pts=simplify(d.points);
         const page=side==='answer'?h.answer:(h.work[0]??=[]);
-        const j=page.push(encode(pts.map(([x,y,p])=>[x,y-row.top,p]),d.style))-1;
+        const j=page.push(encode(pts.map(([x,y])=>[x,y-row.top]),d.style))-1;
         const bottom=extent([pts]).bottom;
         if(row===rows.at(-1)&&bottom-row.top>(h.space?.[side]||0))
           (h.space??={})[side]=bottom-row.top+4;
@@ -300,36 +350,51 @@ export function mountPad(host,{parts,subject,start,change,select,apply,keyboard}
     }else suggest();
   }
   svg.onpointerdown=e=>{
-    if(e.pointerType==='pen'){penSeen=true;lastPen=performance.now()}
+    if(![0,5].includes(e.button)||isPalm(e))return;
     const finger=e.pointerType==='touch';
-    if(drag?.pan&&e.pointerType==='pen')drag=null;
-    if(drag||!e.isPrimary||![0,5].includes(e.button))return;
-    if(finger&&penSeen&&performance.now()-lastPen<350)return;
+    if(e.pointerType==='pen'){
+      markPen(e);penSeen=true;pinch=null;
+      if(drag?.finger)cancel();
+    }
+    if(pinch)return;
+    if(finger&&drag?.finger&&drag.id!==e.pointerId){
+      e.preventDefault();startPinch(e);return;
+    }
+    if(drag||!e.isPrimary)return;
     e.preventDefault();
     svg.setPointerCapture(e.pointerId);
+    const pointer={id:e.pointerId,finger,lastX:e.clientX,lastY:e.clientY};
     if(mode==='pan'||finger&&penSeen){
-      drag={pan:true,id:e.pointerId,y:e.clientY,scroll:scroll.scrollTop};return;
+      drag={...pointer,pan:true,x:e.clientX,y:e.clientY,top:scroll.scrollTop,left:scroll.scrollLeft};return;
     }
     const rect=svg.getBoundingClientRect(),scale=width/rect.width;
     const y=(e.clientY-rect.top)*scale;
     const row=rows.find(r=>y<r.top+r.size)||rows.at(-1);
     cancelReading();status.replaceChildren();choose(row.i);
     picker.disabled=layer.disabled=true;
-    drag={id:e.pointerId,left:rect.left,top:rect.top,scale,owner:row,points:[],touched:new Set(),
-      style:currentPen(),at:e.timeStamp,erase:mode==='eraser'||e.button===5};
+    drag={...pointer,left:rect.left,top:rect.top,scale,owner:row,points:[],touched:new Set(),
+      style:currentPen(),erase:mode==='eraser'||e.button===5};
     draw(e);
   };
   svg.onpointermove=e=>{
+    if(pinch){scalePinch(e);return}
     if(!drag||drag.id!==e.pointerId)return;
-    if(drag.pan){scroll.scrollTop=drag.scroll+drag.y-e.clientY;return}
-    if(e.pointerType==='pen')lastPen=performance.now();
-    for(const sample of e.getCoalescedEvents?.()||[])draw(sample);
-    draw(e);
+    if(isPalm(e)){cancel();return}
+    markPen(e);
+    drag.lastX=e.clientX;drag.lastY=e.clientY;
+    if(drag.pan){
+      scroll.scrollLeft=drag.left+drag.x-e.clientX;
+      scroll.scrollTop=drag.top+drag.y-e.clientY;
+      return;
+    }
+    const batch=e.getCoalescedEvents?.();
+    if(batch?.length)for(const sample of batch)draw(sample);
+    else draw(e);
   };
   svg.onpointerup=svg.onpointercancel=svg.onlostpointercapture=end;
   svg.oncontextmenu=e=>e.preventDefault();
-  const observer=new ResizeObserver(()=>{if(!disposed&&!drag)layout()});
+  const observer=new ResizeObserver(()=>{if(!disposed&&!drag&&!pinch)layout()});
   observer.observe(scroll);
   paint();jump(index);
-  return {jump:toAnswer,dispose(){disposed=true;if(drag?.frame)cancelAnimationFrame(drag.frame);cancelReading();observer.disconnect();host.onclick=null;host.classList.remove('enlarged');host.replaceChildren()}};
+  return {jump:toAnswer,dispose(){disposed=true;if(pinchFrame)cancelAnimationFrame(pinchFrame);if(drag?.frame)cancelAnimationFrame(drag.frame);cancelReading();observer.disconnect();host.onclick=null;host.classList.remove('enlarged');host.replaceChildren()}};
 }

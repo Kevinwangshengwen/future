@@ -1,5 +1,5 @@
 import {calculatorAllowed} from './pp-tool-rules.js?v=1';
-import {mountPen,currentPen,paint,samplePressure,encode,drawStroke} from './pp-pen.js?v=1';
+import {mountPen,currentPen,paint,isPalm,markPen,encode,drawStroke} from './pp-pen.js?v=2';
 import {mountDesk} from './answer-desk.js?v=1';
 import {edition} from './paper-edition.js';
 import {practiceStore,recordId,recordDate,isWholePaper,confirmRemoval,exitPractice} from './practice-records.js?v=1';
@@ -10,7 +10,7 @@ import {cropMarkup,createCropLoader} from './pdf-crops.js?v=7';
 import {evaluate,total,hasAnswer,hasWriting,needsConfirmation,missingRows} from './answer-marking.js?v=3';
 import {subjects,loadCatalog} from './answer-catalog.js?v=1';
 import {mountHub} from './answer-hub.js?v=1';
-import {mountPad,showScript,toggleHand} from './answer-ink.js?v=3';
+import {mountPad,showScript,toggleHand} from './answer-ink.js?v=4';
 import {structure} from './answer-maths.js?v=1';
 
 const $=id=>document.getElementById(id);
@@ -390,15 +390,15 @@ function drawLine(layer,stroke){
 function wireDrawing(layers){
   // Capture on the starting page throughout. Each fragment uses its own
   // page's coordinates so a resize or a new PDF preview won't shift the ink.
-  let drag=null, frame=0, lastStylus=-Infinity;
+  let drag=null, frame=0;
   const unit=n=>Math.round(1000*Math.min(1,Math.max(0,n)));
   function render(){
     frame=0;
-    if(drag)paint(drag.group,drag.points,drag.style);
+    if(drag)paint(drag.group,drag.points,drag.style,true);
   }
   function commitPart(){
     if(frame)cancelAnimationFrame(frame);
-    render();
+    paint(drag.group,drag.points,drag.style);frame=0;
     const {part,points,style}=drag;
     part.line=encode(points,style);
     // Legacy viewers still accept the plain coordinate list.
@@ -412,14 +412,12 @@ function wireDrawing(layers){
     if(!drag.group)drag.group=svg.appendChild(document.createElementNS('http://www.w3.org/2000/svg','g'));
     const last=points.at(-1);
     if(last&&px===last[0]&&py===last[1])return;
-    points.push([px,py,drag.pressure]);
+    points.push([px,py]);
     if(!frame)frame=requestAnimationFrame(render);
   }
   function move(e){
     const d=drag,{clientX:x,clientY:y}=e;
-    if(e.pointerType==='pen')lastStylus=performance.now();
-    d.pressure=samplePressure(e,d.pressure,x-d.x,y-d.y,e.timeStamp-d.at);
-    d.at=e.timeStamp;
+    markPen(e);
     // Interpolate both ends of every crossed seam, even in a fast flick.
     while(true){
       const page=d.part.page,box=d.rects[page];
@@ -448,7 +446,8 @@ function wireDrawing(layers){
   layers.forEach((layer,page)=>{
     layer.onpointerdown=e=>{
       if(!pen||run.finished||!e.isPrimary||e.button!==0)return;
-      if(e.pointerType==='touch'&&(performance.now()-lastStylus<600||Math.max(e.width,e.height)>40))return;
+      if(isPalm(e))return;
+      markPen(e);
       if(e.pointerType==='pen'&&drag?.touch){
         cancelAnimationFrame(frame);frame=0;drag=null;showInk();
       }
@@ -457,7 +456,7 @@ function wireDrawing(layers){
       layer.setPointerCapture(e.pointerId);
       const stroke={page,time:Date.now()};
       drag={stroke,part:stroke,id:e.pointerId,owner:active,x:e.clientX,y:e.clientY,
-        points:[],question:current(),style:currentPen(),touch:e.pointerType==='touch',at:e.timeStamp,
+        points:[],question:current(),style:currentPen(),touch:e.pointerType==='touch',
         rects:layers.map(el=>el.getBoundingClientRect())};
       move(e);
     };

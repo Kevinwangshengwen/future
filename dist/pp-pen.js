@@ -1,5 +1,4 @@
 // Shared between the paper, the answer pads and the independent scratchpad.
-const types = {b:'圆珠笔', f:'钢笔', h:'荧光笔'};
 const colours = {'#19283d':'墨黑','#1369cd':'蓝色','#d43640':'红色','#14795b':'绿色'};
 const widths = [1.35,2.1,3.2,4.6];
 const storageKey = 'pp.pen.v1';
@@ -8,34 +7,46 @@ export const currentPen=()=>({...pen});
 const controls = new Set();
 try {
   const p=JSON.parse(localStorage.getItem(storageKey));
-  if(p && Object.hasOwn(types,p.type) && Number.isInteger(p.size) && widths[p.size] && /^#[\da-f]{6}$/i.test(p.colour))
-    Object.assign(pen,{type:p.type,size:p.size,colour:p.colour});
+  if(p && Number.isInteger(p.size) && widths[p.size] && /^#[\da-f]{6}$/i.test(p.colour))
+    Object.assign(pen,{size:p.size,colour:p.colour.toLowerCase()});
 } catch {}
 
+// The pen, four stroke samples and ink wells remain accessible with one tap.
+// Use the same toolbar on a small scratchpad or on a full-width answer page.
 const toolbar = `
 <style>
-:host {display:block;min-width:0;color:var(--pp-ink,inherit);line-height:normal}
+:host {display:block;min-width:0;color:var(--pp-ink,inherit);line-height:normal;--accent:var(--pp-blue,#1466cb);--soft:var(--pp-soft,#edf2f7)}
 :host([hidden]) {display:none}
 * {box-sizing:border-box}
-.bar {display:flex;align-items:center;gap:3px;min-width:0;overflow-x:auto;scrollbar-width:none;padding:2px 5px;user-select:none;-webkit-user-select:none;overscroll-behavior:contain}
+.bar {display:flex;align-items:center;gap:3px;min-width:0;padding:2px;overflow-x:auto;scrollbar-width:none;user-select:none;-webkit-user-select:none;overscroll-behavior:contain}
 .bar::-webkit-scrollbar {display:none}
-label,button {position:relative;display:flex;align-items:center;justify-content:center;height:34px;border:0;border-radius:8px;color:inherit;cursor:pointer;font:550 14px/1.3 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;background:none;flex:none;padding:0;touch-action:manipulation}
-label:not(.custom) {padding:0 8px;gap:5px;background:var(--pp-soft,rgba(125,145,165,.11));white-space:nowrap}
-label:not(.custom)::after {content:'';width:5px;height:5px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-1px) rotate(45deg);opacity:.65}
-select,input {position:absolute;inset:0;opacity:0;width:100%;height:100%;padding:0;margin:0;cursor:pointer;font-size:16px}
+label,button {position:relative;display:flex;align-items:center;justify-content:center;height:36px;min-width:24px;flex:1 1 32px;border:0;border-radius:9px;color:inherit;cursor:pointer;background:none;padding:0;touch-action:manipulation}
 label:focus-within,button:focus-visible {outline:2px solid #4589df;outline-offset:-2px}
-.type span {min-width:42px;text-align:center}
-.thickness i {width:20px;border-radius:5px;background:currentColor}
-.colours {display:flex;justify-content:center;align-items:center;margin-left:3px}
-button,.custom {width:32px}
-button::before,.custom::before {content:'';width:18px;height:18px;border-radius:50%;background:var(--ink);box-shadow:inset 0 0 0 1px #6b7d8e30}
-button[aria-pressed=true]::after,.custom.active::after {content:'';position:absolute;width:22px;height:22px;border:1.6px solid currentColor;border-radius:50%}
-.custom:not(.active)::before {background:conic-gradient(#ec5252,#eccf4a,#5bad6a,#45b7cb,#4871e0,#bb66cc,#ec5252)}
+button:active {transform:scale(.94)}
+@media(hover:hover){button:hover,label:hover{background:var(--soft)}}
+.nib {flex:0 1 36px;min-width:28px}
+:host(:not([inactive])) .nib {background:var(--soft);color:var(--accent)}
+.nib svg {height:23px;width:23px}
+.sizes,.colours {display:flex;align-items:center;min-width:0}
+.sizes {flex:1 1 128px;min-width:96px;max-width:144px}
+.sizes button::before {content:'';width:62%;border-radius:8px;height:var(--w);background:currentColor}
+.sizes button[aria-pressed=true] {color:var(--accent);background:var(--soft)}
+.sep {height:22px;width:1px;flex:none;background:currentColor;opacity:.14}
+.colours {flex:1 1 164px;min-width:120px;max-width:184px}
+.colours :is(button,label)::before {content:'';height:18px;width:18px;border-radius:50%;background:var(--ink);box-shadow:inset 0 0 0 1px #61728730}
+.colours button[aria-pressed=true]::after,.custom.active::after {content:'';position:absolute;width:21px;height:21px;border:1.75px solid currentColor;border-radius:50%}
+.custom input {position:absolute;inset:0;opacity:0;width:100%;height:100%;padding:0;margin:0;cursor:pointer;font-size:16px}
+.custom:not(.active)::before {background:conic-gradient(#ed5651,#edc746,#54ac68,#3fbfc8,#4472e6,#c260ce,#ed5651)}
+.custom:not(.active)::after {content:'';position:absolute;background:white;height:10px;width:10px;pointer-events:none;border-radius:50%}
+@media (max-height:500px){label,button{height:30px}.bar{padding-block:0}}
 </style>
-<div class="bar" role="group" aria-label="画笔设置">
-<label class="type"><span></span><select aria-label="笔型">${Object.entries(types).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')}</select></label>
-<label class="thickness" title="笔画粗细"><i></i><select aria-label="笔画粗细">${['细','中','粗','特粗'].map((v,i)=>'<option value="'+i+'">'+v+'</option>').join('')}</select></label>
-<div class="colours">${Object.entries(colours).map(([k,v])=>'<button type="button" title="'+v+'" aria-label="'+v+'" data-colour="'+k+'" style="--ink:'+k+'"></button>').join('')}
+<div class="bar" role="group" aria-label="圆珠笔设置">
+<button class="nib" type="button" title="圆珠笔" aria-label="圆珠笔">
+<svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"><path d="M5 14 16 3a2 2 0 0 1 3 0l2 2a2 2 0 0 1 0 3L10 19l-7 2zM5 14l5 5M14 5l5 5"/><path d="M13 21h8" stroke="var(--ink)" stroke-width="2.4"/></svg>
+</button>
+<div class="sizes" role="group" aria-label="笔画粗细">${['细','中','粗','特粗'].map((v,i)=>'<button type="button" data-size="'+i+'" title="'+v+'" aria-label="'+v+'" style="--w:'+widths[i]+'px"></button>').join('')}</div>
+<div class="sep"></div>
+<div class="colours" role="group" aria-label="墨水颜色">${Object.entries(colours).map(([k,v])=>'<button type="button" title="'+v+'" aria-label="'+v+'" data-colour="'+k+'" style="--ink:'+k+'"></button>').join('')}
 <label class="custom" title="自定义颜色"><input aria-label="自定义颜色" type="color"></label>
 </div>
 </div>`;
@@ -54,20 +65,23 @@ export function mountPen(host,onSelect){
         controls.forEach(bar=>bar.update());
         this.onPick?.();
       };
-      root.querySelector('.type select').onchange=e=>set('type',e.target.value);
-      root.querySelector('.thickness select').onchange=e=>set('size',+e.target.value);
+      root.querySelector('.nib').onclick=()=>this.onPick?.('pen');
       root.querySelector('input').oninput=e=>set('colour',e.target.value);
-      for(const b of root.querySelectorAll('button'))b.onclick=()=>set('colour',b.dataset.colour);
+      for(const b of root.querySelectorAll('[data-size]'))b.onclick=()=>set('size',+b.dataset.size);
+      for(const b of root.querySelectorAll('[data-colour]'))b.onclick=()=>set('colour',b.dataset.colour);
+    }
+    static get observedAttributes(){return ['inactive']}
+    attributeChangedCallback(){
+      this.shadowRoot.querySelector('.nib').setAttribute('aria-pressed',!this.hasAttribute('inactive'));
     }
     connectedCallback(){controls.add(this);this.update()}
     disconnectedCallback(){controls.delete(this)}
     update(){
       const $=q=>this.shadowRoot.querySelector(q);
-      $('.type span').textContent=types[pen.type];
-      $('.type select').value=pen.type;
-      $('.thickness select').value=pen.size;
-      $('.thickness i').style.height=widths[pen.size]+'px';
-      for(const b of this.shadowRoot.querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.colour===pen.colour);
+      this.attributeChangedCallback();
+      $('.nib').style.setProperty('--ink',pen.colour);
+      for(const b of this.shadowRoot.querySelectorAll('[data-size]'))b.setAttribute('aria-pressed',+b.dataset.size===pen.size);
+      for(const b of this.shadowRoot.querySelectorAll('[data-colour]'))b.setAttribute('aria-pressed',b.dataset.colour===pen.colour);
       $('.custom').style.setProperty('--ink',pen.colour);
       $('.custom').classList.toggle('active',!colours[pen.colour]);
       $('input').value=pen.colour;
@@ -111,33 +125,52 @@ function handle(p,target){
   return len<=5?target:[p[0]+Math.round(5*dx/len),p[1]+Math.round(5*dy/len)];
 }
 
-// Midpoint Béziers smooth jitter. Pressure bands share paths so even a long
-// pressure-sensitive stroke creates at most 16 SVG paths. Non-scaling widths
-// keep the nib round on the non-square viewBox used for original paper images.
-export function paint(group,points,style){
-  const paths=new Map(),base=widths[style.size];
+// A live stroke only changes at its tail. Freeze complete runs of curves so
+// a long flourish does not re-parse every earlier point at each display frame.
+// Keep original pressure and translucent rendering for previously saved ink.
+const live=new WeakMap();
+const stride=64;
+function strokePath(group,n,d,w){
+  const path=group.children[n]||group.appendChild(element('path'));
+  path.setAttribute('stroke-width',w);
+  path.setAttribute('vector-effect','non-scaling-stroke');
+  path.setAttribute('d',d);
+}
+export function paint(group,points,style,writing=false){
   if(!points.length)return;
-  let from=points[0];
-  for(let i=0;i<points.length;i++){
+  const base=widths[style.size], old=writing&&live.get(group);
+  if(!old){
+    group.setAttribute('stroke',style.colour);
+    group.setAttribute('fill','none');
+    group.setAttribute('opacity',style.type==='h'?'.37':'1');
+    group.setAttribute('stroke-linecap','round');
+    group.setAttribute('stroke-linejoin','round');
+  }
+  const start=old?.index||0;
+  let from=start?mid(points[start-1],points[start]):points[0];
+  let d='M'+xy(from), n=start/stride;
+  const bands=style.type==='f'?new Map():null;
+  for(let i=start;i<points.length;i++){
     const p=points[i],to=i+1<points.length?mid(p,points[i+1]):p;
-    const pressure=style.type==='f'?(p[2]??8):8;
     const a=handle(p,from),b=handle(p,to);
-    const curve='M'+xy(from)+(a===from?'':'L'+xy(a))+'Q'+xy(p)+' '+xy(b)+(b===to?'':'L'+xy(to));
-    paths.set(pressure,(paths.get(pressure)||'')+curve);
+    const curve=(a===from?'':'L'+xy(a))+'Q'+xy(p)+' '+xy(b)+(b===to?'':'L'+xy(to));
+    if(bands){
+      const pressure=p[2]??8;
+      bands.set(pressure,(bands.get(pressure)||'')+'M'+xy(from)+curve);
+    }else{
+      d+=curve;
+      if(writing&&(i+1)%stride===0&&i+1<points.length){
+        strokePath(group,n++,d,base);
+        live.set(group,{index:i+1});
+        d='M'+xy(to);
+      }
+    }
     from=to;
   }
-  group.setAttribute('stroke',style.colour);
-  group.setAttribute('fill','none');
-  group.setAttribute('opacity',style.type==='h'?'.37':'1');
-  group.setAttribute('stroke-linecap','round');
-  let n=0;
-  for(const [level,d] of paths){
-    const path=group.children[n++]||group.appendChild(element('path'));
-    const multiplier=style.type==='h' ? 5 : style.type==='f' ? 0.42+level*.09 : 1;
-    path.setAttribute('stroke-width',base*multiplier);
-    path.setAttribute('vector-effect','non-scaling-stroke');
-    path.setAttribute('d',d);
-  }
+  if(bands){
+    for(const [level,path] of bands)strokePath(group,n++,path,base*(.42+level*.09));
+  }else strokePath(group,n++,d,base*(style.type==='h'?5:1));
+  if(!writing)live.delete(group);
   while(group.children.length>n)group.lastChild.remove();
 }
 export function drawStroke(svg,line,yOffset=0){
@@ -153,18 +186,14 @@ export function distance([x,y],[a,b],[c,d]){
   const u=c-a,v=d-b,t=Math.min(1,Math.max(0,((x-a)*u+(y-b)*v)/(u*u+v*v||1)));
   return Math.hypot(a+t*u-x,b+t*v-y);
 }
-export function simplify(points,variable){
+export function simplify(points){
   if(points.length<=2)return points;
   const keep=new Set([0,points.length-1]),stack=[[0,points.length-1]];
   while(stack.length){
     const [a,b]=stack.pop();
-    let best=1.05,index;
+    let best=.72,index;
     for(let j=a+1;j<b;j++){
-      let d=distance(points[j],points[a],points[b]);
-      if(variable){
-        const estimate=points[a][2]+(points[b][2]-points[a][2])*(j-a)/(b-a);
-        d=Math.max(d,Math.abs(estimate-points[j][2])*.55);
-      }
+      const d=distance(points[j],points[a],points[b]);
       if(d>best){best=d;index=j}
     }
     if(index!==undefined){keep.add(index);stack.push([a,index],[index,b])}
@@ -172,20 +201,15 @@ export function simplify(points,variable){
   return points.filter((_,i)=>keep.has(i));
 }
 
-// Pressure samples use four bits of precision. On a finger or mouse, a
-// diagonal nib and writing speed shape the stroke. dx/dy are measured in CSS px.
-export function samplePressure(e,lastPressure,dx=0,dy=0,dt=1){
-  const tilt=Math.abs(dx+dy)/(Math.SQRT2*Math.hypot(dx,dy)||1);
-  const speed=Math.hypot(dx,dy)/Math.max(1,dt);
-  let pressure=lastPressure!=null ? .36+.43*tilt-.1*Math.min(1,speed) : .42;
-  if(e.pointerType==='pen'&&e.pressure>0)pressure=e.pressure;
-  if(e.type==='pointerup')pressure=.1;
-  return Math.round(lastPressure!=null ? lastPressure*.4+9*pressure : 15*pressure);
-}
-
 // A Pencil wins over a touch in progress and suppresses palm events across
 // paper, answer and scratch layers. Mouse and single-finger use stay available.
 let stylusUntil=0;
+export function markPen(e){
+  if(e.pointerType==='pen')stylusUntil=performance.now()+650;
+}
+export function isPalm(e){
+  return e.pointerType==='touch'&&(performance.now()<stylusUntil||Math.max(e.width,e.height)>40);
+}
 export function bindInk(svg,{lines,erase=()=>false,start,change,finish,enabled=()=>true}){
   let drag=null,frame=0;
   function redraw(){
@@ -207,7 +231,7 @@ export function bindInk(svg,{lines,erase=()=>false,start,change,finish,enabled=(
   }
   function sample(e){
     const d=drag;
-    if(e.pointerType==='pen')stylusUntil=performance.now()+600;
+    markPen(e);
     const point=[Math.round(Math.max(0,Math.min(d.w,(e.clientX-d.rect.left)*d.sx))),
                  Math.round(Math.max(0,Math.min(d.h,(e.clientY-d.rect.top)*d.sy)))];
     if(d.erase){
@@ -221,15 +245,12 @@ export function bindInk(svg,{lines,erase=()=>false,start,change,finish,enabled=(
       return;
     }
     const last=d.points.at(-1);
-    if(last&&Math.hypot(point[0]-last[0],point[1]-last[1])<1.2)return;
-    const dx=last?(point[0]-last[0])/d.sx:0,dy=last?(point[1]-last[1])/d.sy:0;
-    point.push(samplePressure(e,last?.[2],dx,dy,e.timeStamp-d.at));
-    d.at=e.timeStamp;
+    if(last&&point[0]===last[0]&&point[1]===last[1])return;
     d.points.push(point);
   }
   function down(e){
-    if(!enabled()||!e.isPrimary||![0,5].includes(e.button))return;
-    if(e.pointerType==='touch'&&(performance.now()<stylusUntil||Math.max(e.width,e.height)>40))return;
+    if(!enabled(e)||!e.isPrimary||![0,5].includes(e.button)||isPalm(e))return;
+    markPen(e);
     if(e.pointerType==='pen'&&drag?.touch)cancel();
     if(drag)return;
     const rect=svg.getBoundingClientRect(),{width:w,height:h}=svg.viewBox.baseVal;
@@ -239,31 +260,32 @@ export function bindInk(svg,{lines,erase=()=>false,start,change,finish,enabled=(
     const removing=erase() || e.button===5;
     const hit=removing?list.map(line=>unpack(line).map(([x,y])=>[x/sx,y/sy])):null;
     drag={rect,w,h,sx,sy,id:e.pointerId,touch:e.pointerType==='touch',points:[],style:{...pen},list,
-      before:list.slice(),at:e.timeStamp,erase:removing,hit};
+      before:list.slice(),erase:removing,hit};
     start?.();
     if(!removing)drag.group=svg.appendChild(element('g'));
     sample(e);
-    if(!removing)paint(drag.group,drag.points,drag.style);
+    if(!removing)paint(drag.group,drag.points,drag.style,true);
   }
   function move(e){
     if(!drag||drag.id!==e.pointerId)return;
-    if(drag.touch&&performance.now()<stylusUntil){cancel();return}
+    if(isPalm(e)){cancel();return}
     const batch=e.getCoalescedEvents?.();
     if(batch?.length)for(const point of batch)sample(point);
     else sample(e);
     if(!drag.erase&&!frame)frame=requestAnimationFrame(()=>{
       frame=0;
-      if(drag)paint(drag.group,drag.points,drag.style);
+      if(drag)paint(drag.group,drag.points,drag.style,true);
     });
   }
   function end(e){
     if(!drag||drag.id!==e.pointerId)return;
-    if(e.type==='pointercancel'){cancel();return}
+    markPen(e);
+    if(e.type==='pointercancel'||isPalm(e)){cancel();return}
     const d=drag;
     if(e.type==='pointerup')sample(e);
     cancelAnimationFrame(frame);frame=0;drag=null;
     if(!d.erase){
-      const points=simplify(d.points,d.style.type==='f');
+      const points=simplify(d.points);
       paint(d.group,points,d.style);
       d.list.push(encode(points,d.style));
     }

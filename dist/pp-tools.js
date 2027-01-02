@@ -34,10 +34,12 @@ button:focus-visible,select:focus-visible{outline:2px solid #397ed8;outline-offs
 @media(hover:hover){.tab:hover,.cap button:hover{background:var(--hover);color:var(--accent)}}
 .tab svg,.cap svg,.actions svg{pointer-events:none;stroke:currentColor;stroke-width:1.75;stroke-linejoin:round;stroke-linecap:round;fill:none}
 .panel{display:flex;flex-direction:column;max-height:100%;width:var(--panel-w);max-width:var(--max-w);border-radius:22px;overflow:hidden;box-shadow:0 16px 48px #1d33532e,0 2px 9px #30425f19;backdrop-filter:blur(18px)}
-.panel.calc{--panel-w:364px}
-.panel.note{--panel-w:min(504px,max(354px,calc((var(--max-h) - 170px)*.875 + 20px)))}
-.panel.note.full{--panel-w:min(820px,calc(var(--max-w) - 30px))}
-.cap{display:flex;align-items:center;padding:3px 6px 3px 14px;border-bottom:1px solid var(--line);flex:none;touch-action:none;cursor:grab;position:relative;height:44px;gap:2px}
+.panel.calc{--panel-w:398px}
+@media(max-height:510px) and (min-width:640px){.panel.calc{--panel-w:735px}}
+.panel.note{--panel-w:min(544px,max(380px,calc((var(--max-h) - 170px)*.875 + 26px)))}
+.panel.note.full{height:var(--max-h);--panel-w:min(900px,var(--max-w))}
+.panel.note .cap{border-bottom:0;height:38px}
+.cap{display:flex;align-items:center;padding:3px 6px 3px 14px;border-bottom:1px solid var(--line);flex:none;touch-action:none;cursor:grab;position:relative;height:39px;gap:2px}
 .cap:active{cursor:grabbing}
 .cap strong{font-size:14px;font-weight:600;margin-right:auto;letter-spacing:.025em}
 .cap::before{content:'';height:4px;width:39px;border-radius:4px;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--line)}
@@ -45,9 +47,10 @@ button:focus-visible,select:focus-visible{outline:2px solid #397ed8;outline-offs
 .cap .switcher{color:var(--accent)}
 .cap button svg{width:18px;height:18px}
 .content{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
-.calc .content{padding:6px 6px 0}
-.note .content{display:flex;flex-direction:column}
+.calc .content{padding:4px 4px 0}
+.note .content{display:flex;flex-direction:column;flex:1 1 auto}
 .terms{display:block;font-size:11px;color:var(--muted);text-align:center;padding:4px 3px 6px;flex:none}
+@media(max-height:614px){.calc .terms{display:none}.calc .cap{height:34px}}
 .wait{text-align:center;padding:35px;font-size:13px;color:var(--muted)}
 @media(max-width:370px){.cap::before{left:43%}}
 @media(max-height:520px){.cap{height:38px}.terms{display:none}}
@@ -69,7 +72,7 @@ root.innerHTML='<style>'+style+'</style><div class="dock" role="group" aria-labe
   '</div>'+panelHTML('calc')+panelHTML('note');
 const $=q=>root.querySelector(q), dock=$('.dock'), all=[];
 const clamp=(x,a,b)=>Math.min(Math.max(a,x),Math.max(a,b));
-const narrow=()=>host.clientWidth<925;
+const narrow=()=>host.clientWidth<1020||host.clientHeight<=510;
 let depth=0,context='',edge=.34,archive=null;
 function viewport(){
   const v=window.visualViewport, x=v?.offsetLeft||0,y=v?.offsetTop||0;
@@ -88,10 +91,10 @@ function layout(){
     t.box.style.maxHeight=h+'px';
     const width=t.box.offsetWidth,height=t.box.offsetHeight;
     const end=x+w-width;
-    const dx=narrow()?0:(t.id==='calc'?49:all[0]?.open?430:49);
-    const left=clamp(t.x??end-dx,x,end), top=clamp(t.y??y+(h-height)/2,y,y+h-height);
+    const dx=narrow()?0:(t.id==='calc'?49:all[0]?.open?458:49);
+    const left=clamp(t.x??(t.box.classList.contains('full')?x+(w-width)/2:end-dx),x,end), top=clamp(t.y??y+(h-height)/2,y,y+h-height);
     t.box.style.left=left+'px';t.box.style.top=top+'px';
-    t.box.querySelector('.expand')?.toggleAttribute('hidden',w<=540);
+
   }
 }
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -122,7 +125,7 @@ async function load(t){
   t.loading=true;
   t.body.innerHTML='<div class="wait">正在打开…</div>';
   try{
-    const module=await (t.id==='calc'?import('./pp-scientific.js?v=1'):import('./pp-scratch.js?v=1'));
+    const module=await (t.id==='calc'?import('./pp-scientific.js?v=2'):import('./pp-scratch.js?v=2'));
     if(token!==t.token)return;
     t.body.replaceChildren();
     t.tool=t.id==='calc'?module.mount(t.body):module.scratchPaper(t.body,context);

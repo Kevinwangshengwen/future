@@ -37,3 +37,31 @@ for(const type of ['b','f','h']){
   assert.deepEqual(unpack(JSON.parse(JSON.stringify(line))),sample.map(([x,y])=>[x,y]));
 }
 console.log('Scientific operations, invalid inputs and styled strokes OK');
+
+import {createFormula} from '../dist/pp-formula.js';
+const input=createFormula();
+function evaluate(seq){
+  input.clear();
+  for(const k of seq){
+    if(k==='▲'||k==='▼')input.vertical(k);
+    else input.input(k);
+  }
+  return calc(input.tokens());
+}
+near(evaluate(['▭/▭','1','▼','2','▶','+','1','▭/▭','3']),5/6);
+near(evaluate(['√','▭/▭','1','▼','4']),.5);
+near(evaluate(['Σ','x','x²','▶','1','▶','5']),55);
+assert.equal(input.hasX(),false);
+const old=input.snapshot();
+near(evaluate(['Σ','x','▼','1','▲','3']),6);
+near(evaluate(['∫','x','x²','▶','0','▶','1']),1/3);
+near(evaluate(['d/dx','x','x²','▶','3']),6);
+near(evaluate(['a b/c','1','▶','2','▼','3']),5/3);
+near(evaluate(['logₐ','2','▶','8']),3);
+near(evaluate(['2','xʸ','3','▶','x²']),64);
+near(evaluate(['ˣ√','3','▶','(−)','8']),-2);
+assert.throws(()=>evaluate(['▭/▭','5']),/分母/);
+assert.throws(()=>evaluate(['Σ','x','▶','1']),/上限/);
+input.restore(old);
+near(calc(input.tokens()),55);
+console.log('Natural entry, cursor movement, validation and recall OK');

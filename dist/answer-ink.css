@@ -14,7 +14,7 @@
 }
 .pad-tools,.pad-bottom,.pad-read{display:flex;align-items:center;gap:2px;min-width:0}
 .pad-tools,.pad-bottom{padding:2px 8px;overflow-x:auto;scrollbar-width:none}
-.pad-tools{border-bottom:1px solid var(--pp-line)}
+.pad-tools{border-bottom:1px solid var(--pp-line);background:var(--pp-paper)}
 #whole-pad .pad-tools select{
   flex:none;font-size:14px;font-weight:540;color:var(--pp-ink);border:none;background-color:transparent;
   padding:2px 21px 2px 5px;background-position:right 5px center;min-height:36px;background-size:10px auto;max-width:115px
@@ -26,12 +26,16 @@
 .pad-bottom{border-top:1px solid var(--pp-line);font-size:13px;color:var(--pp-muted)}
 .pad-read{flex:1;min-height:36px;padding-left:3px;white-space:nowrap;overflow-x:auto;gap:6px;scrollbar-width:thin}
 #whole-pad .pad-read button{flex:none;padding:4px 12px;min-height:32px;background:var(--pp-soft);font-size:16px;font-weight:600;letter-spacing:.025em;white-space:pre}
-#whole-pad .pad-bottom [data-pad=type]{flex:none}
-.pad-scroll{overflow:auto;overscroll-behavior:contain;overflow-anchor:none;scrollbar-width:thin;min-height:0}
-.ink-page{position:relative;background:radial-gradient(circle,var(--pp-line) .85px,transparent 1.1px) center top/22px 22px}
+#whole-pad .pad-bottom :is([data-pad=type],[data-pad=fit]){flex:none}
+#whole-pad .pad-bottom [data-pad=fit]{font-size:12px;font-weight:600;background:var(--pp-soft);min-height:28px}
+#whole-pad .pad-bottom [data-pad=fit][hidden]{display:none}
+#whole-pad .pad-tools button:enabled:active{background:var(--pp-soft)}
+#whole-pad .pad-tools button svg{width:19px;height:19px}
+.pad-scroll{overflow:auto;min-width:0;background:#fff;isolation:isolate;overscroll-behavior:contain;overflow-anchor:none;scrollbar-width:thin;min-height:0}
+.ink-page{position:relative;--step:22px;background:radial-gradient(circle,#a0b5cd75 .85px,transparent 1.2px) left top/var(--step) var(--step)}
 .ink-labels{position:absolute;inset:0;pointer-events:none}
-.ink-labels span{position:absolute;left:12px;margin-top:8px;color:var(--pp-muted);font-size:13px;font-weight:550}
-.ink-labels span.here{color:var(--pp-blue)}
+.ink-labels span{position:absolute;left:10px;margin-top:8px;color:#6e7d8d;padding:3px 7px;border-radius:6px;background:#f2f5f9d9;font-size:12px;font-weight:560;font-variant-numeric:tabular-nums}
+.ink-labels span.here{background:#e3effdd9;color:#1763ad}
 .ink-page .notebook,.hand-copy svg{display:block;width:100%;height:auto;color:var(--pp-ink)}
 .ink-page .notebook{position:relative;cursor:crosshair;touch-action:none;-webkit-touch-callout:none}
 .ink-page .notebook[data-mode=eraser]{cursor:cell}
@@ -60,9 +64,17 @@
 
 /* Both pen bars stay outside the scrolling paper so they never cover ink. */
 html body #desk:not([hidden]) #paper:has(>pp-pen:not([hidden])){grid-template-rows:auto auto minmax(0,1fr)}
-#paper>pp-pen,#whole-pad>pp-pen{border-bottom:1px solid var(--pp-line);padding-inline:max(3px,calc((100% - 680px)/2))}
+#paper>pp-pen,#whole-pad>pp-pen{border-bottom:1px solid var(--pp-line);padding-inline:max(3px,calc((100% - 384px)/2))}
 .ink-page,.hand-copy svg{background-color:#fff}
 .ink-page .notebook,.hand-copy svg{color:#19283d}
-.ink-labels span{color:#657282}
-.ink-labels span.here{color:#1763ad}
 #sheets .ink{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+
+/* Wide notebooks fit a single row of tools. Keep a full-width page beneath. */
+@container (min-width:810px){
+  #desk #whole-pad{
+    grid-template-columns:minmax(0,1fr) 384px;
+    grid-template-rows:auto minmax(0,1fr) auto;
+  }
+  #whole-pad .pad-tools{padding-inline:12px;gap:4px}
+  #whole-pad :is(.pad-scroll,.pad-bottom){grid-column:1/-1}
+}
