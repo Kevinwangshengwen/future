@@ -8,7 +8,8 @@ from pathlib import Path
 
 import fitz
 from PIL import Image
-from question_crops import maths_preview
+from word_positions import index_crop
+from question_crops import maths_preview, MATH_PIXELS, MATH_WIDTH
 
 GRAY_LEVELS = [round(level / 17) * 17 for level in range(256)]
 
@@ -32,11 +33,13 @@ def render_paper(batch, dist, output):
                 continue
             if is_maths:
                 img = maths_preview(page, box)
+                scale = (MATH_PIXELS-2)/MATH_WIDTH
             else:
                 scale = min(1320 / box.width, (2_600_000 / box.get_area()) ** .5)
                 pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale), clip=box, colorspace=fitz.csGRAY)
                 img = Image.frombytes('L', (pix.width, pix.height), pix.samples)
             img.point(GRAY_LEVELS).save(output / f'{key}.webp', 'WEBP', lossless=True, method=2)
+            index_crop(output / f'{key}.webp', page, box, scale, img.size)
             previews[key] = [key, img.width, img.height]
     return previews
 

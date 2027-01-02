@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>单词本 · Pure Practice</title>
+<link rel="icon" href="pure-192.png?v=3">
+<link rel="manifest" href="manifest.webmanifest?v=3">
+<link rel="apple-touch-icon" href="pure-180.png?v=3">
+<script>
+try{
+ const html=document.documentElement, uid=JSON.parse(localStorage.getItem('pure-account-session-v1'))?.user_id||'guest';
+ if(localStorage.getItem('pp.appearance')==='dark')html.dataset.ppTheme='dark';
+ if(JSON.parse(localStorage.getItem('pp.accent.v1:'+uid))==='blue')html.dataset.ppAccent='blue';
+}catch{}
+</script>
+<link rel="stylesheet" href="pp-shell.css?v=3">
+<link rel="stylesheet" href="vocab/words.css">
+<script defer src="pwa.js?v=1"></script>
+<script type="module" src="vocab/words.js"></script>
+</head>
+<body>
+<div id="page">
+<header class="bar">
+ <a href="index.html#subjects" class="brand" aria-label="返回选择学科"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>Pure Practice</a>
+ <button id="start" class="action" hidden><svg viewBox="0 0 24 24"><path d="M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2c2 0 3-1 4.5-3.5m5-9C16 5 17 6 18 6h3m-3-3 3 3-3 3M14 9l2-2"/></svg>开始速刷</button>
+</header>
+<main>
+ <section id="finder" aria-label="查词和录入">
+  <h1>单词本</h1>
+  <form role="search" id="search">
+   <button class="icon" type="submit" aria-label="查询"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg></button>
+   <textarea id="q" rows="1" placeholder="输入单词或粘贴词表" aria-label="输入单词、短语或批量粘贴词表" spellcheck="false" autocapitalize="none" autocomplete="off" autocorrect="off" enterkeyhint="search"></textarea>
+   <button type="button" class="icon" id="clear" aria-label="清空搜索" hidden><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
+  </form>
+  <div id="examples" hidden>试试<button>significant</button><button>charge</button><button>take into account</button></div>
+ </section>
+ <section id="results" aria-label="查询结果" hidden></section>
+ <section id="collection" aria-label="我的单词" hidden>
+  <header class="listHead"><h2>已收录 <span id="count"></span></h2><button id="options" class="flat"><svg viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h10m4 0h4"/><circle cx="10" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>筛选与排序</button></header>
+  <div id="filters" hidden>
+   <label>范围<select id="scope"><option value="all">全部单词</option><option value="due">到期和未复习</option><option value="no">有过不认识</option><option value="maybe">有过不确定</option><option value="new">尚未复习</option></select></label>
+   <label>顺序<select id="sort"><option value="newest">最近添加</option><option value="az">字母顺序</option><option value="no">不认识次数</option><option value="maybe">不确定次数</option><option value="last">最近复习</option></select></label>
+   <button id="reset" class="flat">重置</button>
+  </div>
+  <div class="listHead">
+   <div id="language" class="switch" role="group" aria-label="显示方式"><button data-mode="en" aria-pressed="true">英文</button><button data-mode="zh" aria-pressed="false">中文</button><button data-mode="both" aria-pressed="false">双语</button></div>
+   <div class="meta counts"><span>不认识</span><span>不确定</span></div>
+  </div>
+  <div id="items"></div>
+  <button class="flat" id="more" hidden>显示更多</button>
+ </section>
+</main>
+<footer id="foot" hidden>单词和复习记录保存在此设备的浏览器中　<a href="vocab/LICENSE.txt">词库来源</a></footer>
+</div>
+<section id="study" hidden aria-label="单词速刷">
+ <div class="bar"><button id="exit" class="flat">退出</button><span id="progress"></span><button class="flat" id="undo">撤销</button></div>
+ <div id="card" aria-live="polite"></div>
+ <div id="actions">
+  <div id="ratings"><button data-rate="0">不认识</button><button data-rate="1">不确定</button><button data-rate="2">认识</button></div>
+  <button id="next" class="action" hidden>下一个</button>
+ </div>
+</section>
+<dialog id="editor" aria-labelledby="editTitle">
+ <form id="editForm">
+  <h2 id="editTitle">编辑释义</h2>
+  <div id="choices"></div>
+  <label for="meaning" id="meaningLabel">要记的释义</label>
+  <textarea id="meaning" rows="4" placeholder="输入自己的释义，每行一条" required maxlength="1600"></textarea>
+  <div class="controls"><button type="button" class="soft" id="cancel">取消</button><button type="submit" class="action" id="apply">保存</button></div>
+ </form>
+</dialog>
+<div id="toast" hidden role="status"></div>
+</body>
+</html>

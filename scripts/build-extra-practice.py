@@ -17,7 +17,8 @@ from PIL import Image
 from print_maths import build_print_copies, build_other_copies
 from reader_previews import prepare_reader_previews
 from practice_previews import prepare_practice_previews
-from question_crops import compact_question, compact_legacy, page_geometry, pearson_content_box, maths_cut, maths_preview
+from word_positions import index_crop, bundle
+from question_crops import MATH_PIXELS, MATH_WIDTH, compact_question, compact_legacy, page_geometry, pearson_content_box, maths_cut, maths_preview
 from extra_scope import answer_key, migrate_physics, question_scope
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -304,6 +305,8 @@ def render(document, rects, folder, stem, maths=False):
             continue
         # Preserve anti-aliased strokes and pale graph lines with a compact grayscale palette.
         image.point(GRAYSCALE_PALETTE).save(folder/name, 'WEBP', lossless=True, method=4)
+        scale=(MATH_PIXELS-2)/MATH_WIDTH if maths else CROP_SCALE
+        index_crop(folder/name,document[page-1],cut,scale,image.size,max(0,bbox[1]-7) if bbox else 0)
         output.append([name,image.width,image.height,page])
     return output
 
@@ -599,6 +602,8 @@ def main():
                 if key in ('cs', 'physics'):
                     continue
                 (args.output/f'data/extra-practice-{key}.json').write_text(json.dumps(papers,separators=(',',':'))+'\n')
+        if assets:
+            bundle(args.output)
         if assets and args.output.resolve() == DIST.resolve():
             prepare_school_practice(DIST, grouped, catalog)
             subprocess.run([sys.executable,'scripts/build-ai-papers.py'],cwd=ROOT,check=True)

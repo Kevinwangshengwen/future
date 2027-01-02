@@ -36,6 +36,9 @@ async function boot(){
   const landing=document.getElementById('course-landing');
   if(life.signal.aborted||!landing.querySelector('.nb-start')||!landing.querySelector('#nb-subjects .nb-subject'))return;
   if(!document.documentElement.matches('.nb-front,.nb-directory'))return;
+  const vocabLink=document.getElementById('pp-vocab');
+  const toolbar=landing.querySelector('#nb-subjects .nb-dir-tools');
+  if(vocabLink && toolbar)toolbar.insertBefore(vocabLink,toolbar.querySelector('.pp-round,.nb-dir-account'));
   landing.setAttribute('data-live-home','');
   window.ppAttachDiamond?.();
   document.getElementById('launch')?.remove();

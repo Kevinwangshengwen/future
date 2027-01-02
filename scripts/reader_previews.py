@@ -8,6 +8,7 @@ import json
 
 import fitz
 from PIL import Image
+from word_positions import index_crop
 
 
 def first_sheet(job):
@@ -35,6 +36,9 @@ def first_sheet(job):
                 return key, None
         name = "sheet-" + sha256(data).hexdigest()[:20]
         (dist / 'assets/practice-previews' / (name + '.webp')).write_bytes(data)
+        with fitz.open(path) as doc:
+            page=doc[0]
+            index_crop(dist/'assets/practice-previews'/(name+'.webp'),page,page.rect,image.width/page.rect.width,image.size)
         return key, name
     except (OSError, RuntimeError, ValueError, IndexError) as error:
         print('Skipping optional opening sheet', rel, error)

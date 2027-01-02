@@ -92,6 +92,7 @@ export function openPdfDocument(pdfjs, url, channel = 'reader', data = null) {
 // Release the actual backing store promptly, including on WebKit.
 function discard(canvas) {
   if (!canvas) return;
+  delete canvas._ppPdfPage;
   canvas.remove();
   canvas.width = canvas.height = 1;
 }
@@ -228,6 +229,7 @@ export class ContinuousPdfViewer {
       section.dataset.renderWidth = String(width);
       section.querySelector(".ba-first-sheet")?.remove();
       section.prepend(canvas);
+      canvas._ppPdfPage = page; // Reference the existing rendered page only while its canvas lives.
       canvas.hidden = false;
       canvas = null;
     } catch (error) {
