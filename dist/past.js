@@ -159,7 +159,7 @@ function pool(questions=questionContext()){
 function solutionSections(q){if(!q.solutionSections?.length)return `<p>${esc(improveMath(q.solutionZh)).replace(/\n/g,'</p><p>')}</p>`;return q.solutionSections.map(s=>`<section class="past-answer-section"><h4>${esc(s.label)}</h4>${s.approach?`<p class="answer-approach"><b>思路：</b>${esc(improveMath(s.approach))}</p>`:''}<ol class="solution-steps">${s.steps.map(t=>`<li>${esc(improveMath(t))}</li>`).join('')}</ol></section>`).join('');}
 // Render the question crop from the original PDF and keep older images as a fallback.
 function questionImages(q,p){return (layout[q.id]||q.pages).map(v=>{
- const label=`${p.title} 原卷第${q.number}题，第${v.page}页；点击查看完整原页`;
+ const label=`${p.title} 原卷第${q.number}题，第${v.page}页`;
  const source=v.pdf||p.pdf;
  const image=v.image?`<img src="${v.image}" width="${v.width}" height="${v.height}" loading="lazy" decoding="async" alt="${esc(label)}">`:'';
  let preview=image;
@@ -170,11 +170,11 @@ function questionImages(q,p){return (layout[q.id]||q.pages).map(v=>{
   const canvas=usePdf?cropMarkup({pdf:source,page:v.page,crop:v.crop,width:v.width,height:v.height,preview:v.preview},esc(label)):'';
   preview=canvas+cropImage;
  }
- return `<figure><button class="past-image-link" data-doc="${source}" data-page="${v.page}" data-title="${esc(p.title)} · Q${q.number}" aria-label="${esc(label)}">${preview}</button></figure>`;
+ return `<figure><span class="past-image-link" data-doc="${source}" data-page="${v.page}" data-title="${esc(p.title)} · Q${q.number}">${preview}</span></figure>`;
 }).join('');}
 function officialMarkScheme(q,p){
  if(!opened.has(q.id))return '<div data-scheme-placeholder></div>';
- const images=(q.markSchemePages||[]).map(v=>{const label=`${p.title} 第${q.number}题官方评分标准，第${v.sourcePage||v.page}页`;return `<figure><button class="past-image-link" data-doc="${p.markScheme}" data-page="${v.sourcePage||v.page}" data-title="${esc(p.title)} · Q${q.number} · 官方评分标准" aria-label="${esc(label)}">${cropMarkup(v,esc(label))}</button></figure>`;}).join('');
+ const images=(q.markSchemePages||[]).map(v=>{const label=`${p.title} 第${q.number}题官方评分标准，第${v.sourcePage||v.page}页`;return `<figure><span class="past-image-link" data-doc="${p.markScheme}" data-page="${v.sourcePage||v.page}" data-title="${esc(p.title)} · Q${q.number} · 官方评分标准">${cropMarkup(v,esc(label))}</span></figure>`;}).join('');
  return `<div class="official-scheme-images">${images}</div>`;
 }
 const cropObserver=createCropLoader();
@@ -267,7 +267,7 @@ function mountPdfCrops(root){
 }
 function scopeSummary(q){return `<p class="past-required-scope"><b>${q.extra&&!q.scopeComplete?'已识别的章节：':'所需章节：'}</b>${chapters[q.stage].filter(c=>q.requiredChapters.includes(c.id)).map(c=>`第${c.id}章 ${esc(c.zh)}`).join('、')}</p>`;}
 function extraImages(files,title){
- return files.map(([name,width,height,page])=>`<figure><a class="past-image-link" href="assets/extra-practice/${name}?v=clear1&rev=3" target="_blank" rel="noopener"><img src="assets/extra-practice/${name}?v=clear1&rev=3" width="${width}" height="${height}" loading="lazy" decoding="async" alt="${esc(title)} · 原卷第 ${page} 页"></a></figure>`).join('');
+ return files.map(([name,width,height,page])=>`<figure><span class="past-image-link" data-extra-image><img src="assets/extra-practice/${name}?v=clear1&rev=3" width="${width}" height="${height}" loading="lazy" decoding="async" alt="${esc(title)} · 原卷第 ${page} 页"></span></figure>`).join('');
 }
 function extraCard(q,p){
  const saved=isSaved(q),done=isDone(q),expanded=opened.has(q.id);
@@ -658,22 +658,22 @@ async function init(){try{
  $('#past-search').addEventListener('input',search);
  $('#past-search').addEventListener('compositionend',search);
  $('#past-reset').addEventListener('click',reset);$('#past-cross-chapter').addEventListener('change',e=>{allowCrossChapter=e.target.checked;page=1;options();render();});for(const id of ['past-all-mode','past-targeted-practice','past-p3-cross-chapter'])$('#'+id).addEventListener('change',e=>{if(!e.target.checked)return;allowCrossChapter=id==='past-p3-cross-chapter';showAllScopes=id==='past-all-mode';page=1;options();render();});
- // Extra-paper answers are linked images, without the PDF renderer's fallback.
+ // Extra-paper answers use static images without the PDF renderer's fallback.
  document.addEventListener('error',event=>{
    const image=event.target;
-   if(!image?.matches?.('.past-solution .official-scheme-images a.past-image-link > img'))return;
-   const link=image.parentElement;
+   if(!image?.matches?.('.past-solution .official-scheme-images [data-extra-image] > img'))return;
+   const preview=image.parentElement;
    const retry=document.createElement('button');
    retry.type='button';
    retry.className='text-button';
    retry.textContent=image.alt+'加载失败，点击重试';
    retry.onclick=()=>{
-     const url=new URL(link.href);
+     const url=new URL(image.src);
      url.searchParams.set('retry',String(Date.now()));
      image.src=url.href;
-     retry.replaceWith(link);
+     retry.replaceWith(preview);
    };
-   link.replaceWith(retry);
+   preview.replaceWith(retry);
  },true);
  document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.answer){lastMarkup=null;const id=b.dataset.answer;opened.has(id)?opened.delete(id):opened.add(id);const panel=$('#solution-'+id);panel.hidden=!opened.has(id);b.setAttribute('aria-expanded',String(opened.has(id)));b.textContent=opened.has(id)?'收起答案':'查看官方答案';if(opened.has(id)){showAnswerImages(panel,id);math(panel);mountPdfCrops(panel);account.activity('solution','past',id).catch(()=>{});}}for(const [field,key] of [['save','saved'],['done','done']])if(b.dataset[field]){if(recordBusy)return;recordBusy=true;try{const id=b.dataset[field];
  const q=data.questions.find(row=>row.id===id);

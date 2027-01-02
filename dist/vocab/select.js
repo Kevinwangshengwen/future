@@ -6,7 +6,7 @@ const style = document.createElement('style');
 style.textContent = ':is('+media+'),.past-image-link,.exam-image-link{-webkit-touch-callout:none;-webkit-user-drag:none}';
 document.head.append(style);
 
-let active, hold, blocked, selectionTimer;
+let active, hold, selectionTimer;
 const element = node => node?.nodeType === 1 ? node : node?.parentElement;
 const inBubble = e => e.target?.localName === 'pp-word-lookup';
 const editing = () => document.activeElement?.localName==='pp-word-lookup'
@@ -80,20 +80,18 @@ function heldWord(x,y) {
 function down(e) {
   if (inBubble(e)) return;
   dismiss();
-  blocked = null;
   const target = e.target;
   if (!e.isPrimary || e.button!==0 || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey ||
       !target.closest || target.closest(excluded)) return;
   const image = target.closest(media) || target.closest('.past-image-link,.exam-image-link')?.querySelector(media);
   if (!image && target.closest('button,a,label,[role="button"],[role="separator"],canvas,summary')) return;
   const x=e.clientX, y=e.clientY, touch=e.pointerType==='touch';
-  hold = {id:e.pointerId,x,y,image,timer:setTimeout(()=>{
+  hold = {id:e.pointerId,x,y,timer:setTimeout(()=>{
     hold = null;
     if (!target.isConnected) return;
     if (!image) return heldWord(x,y);
     const box = image.getBoundingClientRect();
     if (x<box.left || x>box.right || y<box.top || y>box.bottom) return;
-    blocked = image.closest('button,a') || image;
     show(image,new DOMRect(x,y,1,1),'',touch);
   },430)};
 }
@@ -103,21 +101,18 @@ document.addEventListener('pointermove',e=>{
 },{capture:true,passive:true});
 for (const type of ['pointerup','pointercancel']) document.addEventListener(type,e=>{
   if (hold?.id===e.pointerId) cancelHold();
-  if (blocked) {
-    const link=blocked;
-    setTimeout(()=>{ if (blocked===link) blocked=null; },750);
-  }
 },{capture:true,passive:true});
-// A completed long press must not also open the linked paper on release.
-window.addEventListener('click',e=>{
-  if (blocked?.contains(e.target) && e.detail!==0) {
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    blocked = null;
-  }
+// Older cached renderers may still wrap a preview in a link or button.
+// Suppress activation regardless of press length or synthesized click timing.
+for (const type of ['click','auxclick']) window.addEventListener(type,e=>{
+  if (!e.target.closest?.('a.past-image-link,button.past-image-link,a.exam-image-link')) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
 },true);
-document.addEventListener('contextmenu',e=>{
-  if (blocked?.contains(e.target) || hold?.image===e.target) e.preventDefault();
+// Block the image callout and drag only. Leave text selection, pinch, scroll
+// and the explicit reader controls to the browser.
+for (const type of ['contextmenu','dragstart']) document.addEventListener(type,e=>{
+  if (e.target.closest?.(media) && !e.target.closest(excluded)) e.preventDefault();
 },true);
 document.addEventListener('keydown',e=>{
   if (active && e.key==='Escape') {

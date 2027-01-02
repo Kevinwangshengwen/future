@@ -58,6 +58,24 @@ assert(filtered.includes('2024')&&filtered.includes('2025')&&!filtered.includes(
 assert(vm.runInContext('pool().some(q=>q.year===2024)&&pool().some(q=>q.year===2025)&&pool().every(q=>q.year>=2024)',context));
 const firstCard=nodes.get('past-results').innerHTML.split('</article>')[0];
 const [preview,answer]=firstCard.split('<section class="past-solution"');
+// A tap (including a delayed click after word selection) must have no file
+// action on the image itself. Keep the separate, keyboard-accessible controls.
+function checkStudyImages(markup) {
+ const figures=[...markup.matchAll(/<figure>([\s\S]*?)<\/figure>/g)];
+ assert.ok(figures.length);
+ for(const [,body] of figures){
+  assert.match(body,/<(?:img|canvas)\b/);
+  assert.doesNotMatch(body,/<(?:a|button)\b|\bonclick=|点击查看完整原页/);
+ }
+}
+checkStudyImages(preview);
+assert.match(preview,/<button [^>]*data-doc="[^"]+"[^>]*>查看完整版题目<\/button>/);
+assert.match(preview,/data-doc="[^"]+" data-page="\d+"/);
+checkStudyImages(vm.runInContext(`(()=>{
+ const q=data.questions.find(q=>q.officialMarkScheme&&q.markSchemePages?.length&&q.stage===stage);
+ opened.add(q.id);
+ try{return officialMarkScheme(q,unitIndex().papers.get(q.paper));}finally{opened.delete(q.id);}
+})()`,context));
 assert(!preview.includes('所需章节')&&!preview.includes('主要考点'));
 assert(answer.includes('hidden')&&answer.includes('所需章节')&&answer.includes('主要考点'));
 assert.match(html,/<a id="cloud-account-link"[^>]*href="account.html"/);
@@ -150,6 +168,7 @@ await nodes.get('past-stage').listeners.change({target:{value:'P4'}});
 assert.equal(vm.runInContext('stage', restored),'P4');
 assert.equal(vm.runInContext('pool().length', restored),2);
 assert.match(nodes.get('past-results').innerHTML,/fixture\.webp\?v=clear1/);
+checkStudyImages(nodes.get('past-results').innerHTML);
 assert.match(nodes.get('past-chapter').innerHTML,/部分分式/);
 await nodes.get('past-chapter').listeners.click({target:{closest:()=>({dataset:{pastChapter:'2'}})}});
 assert.equal(vm.runInContext('pool().length', restored),1);
