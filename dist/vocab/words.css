@@ -53,7 +53,7 @@ footer{color:var(--quiet);text-align:center;padding:20px 12px max(24px,env(safe-
 .counts{display:grid;grid-template-columns:repeat(2,70px);gap:5px;font-variant-numeric:tabular-nums;text-align:center;flex-shrink:0;font-weight:430;color:var(--quiet)}
 #items,.batch{margin:9px 0 0;border-top:1px solid var(--edge)}
 .row{border-bottom:1px solid var(--edge)}
-.row>button{width:100%;justify-content:space-between;text-align:left;min-height:62px;padding:12px 0;gap:13px}
+.row>button.expand{width:100%;justify-content:space-between;text-align:left;min-height:62px;padding:12px 0;gap:13px}
 button.expand:active{scale:1}
 .name{display:block;font-size:19px;font-weight:540;letter-spacing:-.02em;line-height:1.45;overflow-wrap:anywhere}
 .name.cn{font-size:16px;letter-spacing:0}
@@ -82,7 +82,8 @@ button.expand:active{scale:1}
 #more{margin:12px auto;display:flex}
 .batch .controls{margin:0;flex-shrink:0}
 .batch .row{padding:12px 0;display:flex;gap:10px;justify-content:space-between;align-items:center}
-.batch .row>div{min-width:0;overflow-wrap:anywhere}
+.batch .row label>span,.expand>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.batch .row>.flat,.batch .row>.meta{flex:none;white-space:nowrap}
 .batch .row label{display:flex;gap:10px;align-items:baseline;flex:1;min-width:0;overflow-wrap:anywhere}
 .batch .row input{width:17px;height:17px;margin:0;flex:none;align-self:center}
 .batch .flat{padding:0 4px}

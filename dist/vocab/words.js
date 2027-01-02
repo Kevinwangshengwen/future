@@ -325,7 +325,7 @@ function resize(){
   field.style.height=Math.min(160,Math.max(42,field.scrollHeight))+'px';
 }
 const hints=$('hints');
-let active=-1,choices=[],controller,waiting=false;
+let active=-1,choices=[],controller,waiting=false,lastPaste;
 function hideHints(){
   hints.hidden=true;
   hints.replaceChildren();
@@ -396,6 +396,7 @@ function startHints(prefix,signal){
 }
 function query(raw,immediate=true,pasted=false){
   cancel();
+  lastPaste=pasted?raw:undefined;
   controller=new AbortController();
   const {signal}=controller,id=request;
   if(raw!==field.value)field.value=raw;
@@ -444,7 +445,7 @@ function query(raw,immediate=true,pasted=false){
       }
       else batch(result);
     }catch(error){
-      if(request===id)out.replaceChildren(el('p','meta',error.message),button('重试',()=>query(raw)));
+      if(request===id)out.replaceChildren(el('p','meta',error.message),button('重试',()=>query(raw,true,pasted)));
     }
   },immediate?0:320);
 }
@@ -472,13 +473,17 @@ field.onfocus=()=>{if(field.value&&out.hidden&&!waiting&&prefixOf(field.value))q
 document.addEventListener('pointerdown',e=>{
   if(waiting&&!hints.contains(e.target)&&!$('search').contains(e.target))cancel();
 });
-$('search').onsubmit=e=>{e.preventDefault();choose(field.value)};
+$('search').onsubmit=e=>{
+  e.preventDefault();
+  field.blur();
+  query(field.value,true,lastPaste===field.value);
+};
 $('clear').onclick=()=>{query('');field.focus()};
 $('examples').onclick=e=>{if(e.target.tagName==='BUTTON')choose(e.target.textContent)};
 async function refresh(){
   const rows=await list();
   saved=new Map(rows.map(r=>[r.word,r]));
-  renderList();if(!waiting)query(field.value);
+  renderList();if(!waiting)query(field.value,true,lastPaste===field.value);
 }
 
 // Consecutive shuffled decks have no immediate repeat when there are at least two words.
