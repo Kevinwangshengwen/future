@@ -1,4 +1,4 @@
-import {lookup,examNote} from './dict.js';
+import {lookup,examNote} from './dict.js?v=2';
 export function splitInput(raw){
   const input=raw.normalize('NFKC').replace(/[’‘]/g,"'").replace(/[‐‑]/g,'-');
   const output=[];
@@ -44,7 +44,7 @@ export async function organize(raw,original,stale=()=>false,{signal,progress}={}
   async function resolve({word,meaning}){
     if(meaning)return [{word,meaning}];
     const terms=splitWords(word);
-    if(terms.length>1&&word.split(' ').length<=4&&!terms.some(t=>t.includes(' '))){
+    if(terms.length>1&&word.split(' ').length<=4&&new Set(terms).size===terms.length&&!terms.some(t=>t.includes(' '))){
       const whole=await find(word);
       if(whole?.senses?.length)return [{word,match:whole}];
     }

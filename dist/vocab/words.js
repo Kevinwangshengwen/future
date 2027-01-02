@@ -1,6 +1,6 @@
-import {owner,list,historyFor,add,insert,update} from './book.js';
-import {organize,mix} from './entries.js';
-import {lookup,english,prefixOf,instant,suggestions,examNote} from './dict.js';
+import {owner,list,historyFor,add,insert,update} from './book.js?v=2';
+import {organize,mix} from './entries.js?v=4';
+import {lookup,english,prefixOf,instant,suggestions,examNote} from './dict.js?v=2';
 import {showExamples,attribution,marked} from './reading-view.js';
 
 const $=id=>document.getElementById(id);
@@ -325,7 +325,7 @@ function resize(){
   field.style.height=Math.min(160,Math.max(42,field.scrollHeight))+'px';
 }
 const hints=$('hints');
-let active=-1,choices=[],controller,waiting=false,lastPaste;
+let active=-1,choices=[],controller,waiting=false,lastPaste,previousInput='';
 function hideHints(){
   hints.hidden=true;
   hints.replaceChildren();
@@ -396,6 +396,7 @@ function startHints(prefix,signal){
 }
 function query(raw,immediate=true,pasted=false){
   cancel();
+  previousInput=raw;
   lastPaste=pasted?raw:undefined;
   controller=new AbortController();
   const {signal}=controller,id=request;
@@ -451,7 +452,11 @@ function query(raw,immediate=true,pasted=false){
 }
 field.oninput=e=>{
   if(e.isComposing)return;
-  const paste=e.inputType==='insertFromPaste'&&/\s/.test(field.value.trim());
+  // Keyboard shortcuts and some mobile keyboards insert a whole list as insertText.
+  const paste=/\s/.test(field.value.trim())&&(
+    e.inputType==='insertFromPaste'||e.inputType==='insertFromDrop'||
+    /\S\s+\S/.test(e.data||'')||field.value.length-previousInput.length>2
+  );
   query(field.value,paste,paste);
 };
 field.oncompositionstart=cancel;

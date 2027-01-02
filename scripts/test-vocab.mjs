@@ -60,6 +60,10 @@ try {
   assert.equal((await lookup('charge')).senses.length, 2);
   assert.equal((await lookup('went')).word, 'go');
   assert.equal((await lookup('student’s')).word, 'student');
+  const spaced = await organize('student significant student charge', known);
+  assert.deepEqual(spaced.rows.map(r=>r.word), ['student','significant','charge']);
+  assert.equal(spaced.duplicates,1);
+  assert.ok(!terms.includes('student significant student charge'));
 
   const shuffled = mix(list.rows);
   assert.notEqual(shuffled, list.rows);
