@@ -38,7 +38,7 @@ export function installPracticeClock(directory,signal,account){
     #pp-clock-open svg{fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round}
     #pp-clock-open[data-running]::after{content:'';position:absolute;right:16%;top:19%;width:6px;height:6px;background:#2476de;border-radius:50%;box-shadow:0 0 0 1.5px var(--ui-surface)}
     html:has(pp-practice-clock[data-open]){overflow:hidden}
-    @media(max-width:410px){
+    @media(max-width:455px){
       html.pp-beta.nb-directory #course-landing #nb-subjects .nb-dir-tools{gap:0}
       html.pp-beta.nb-directory #course-landing #nb-subjects .nb-dir-tools :is(.pp-round,.nb-dir-account){width:clamp(35px,10vw,41px);min-width:0;flex:none}
       html.pp-beta.nb-directory #course-landing #nb-subjects .nb-dir-tools .nb-index::before{display:none}
